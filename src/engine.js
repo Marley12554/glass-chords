@@ -12,7 +12,7 @@ const toMidi = s => {
 // vib: [rate, depth in cents]. lead: the voice that trembles first on the last chord.
 const PIECES = [
   {
-    id: 'tragedy', mood: 'Tragedy', line: 'One step up, then only down', about: 'Chords falling by fifths, as in Baroque arias and Autumn Leaves',
+    id: 'tragedy', mood: 'Tragedy', line: 'One step up, then a long fall', about: 'Chords falling by fifths, as in Baroque arias and Autumn Leaves',
     sky: 'sea', beat: 0.909, glide: 0.4, vib: [5.5, 28], lead: 2, wet: 0.34, gain: 0.92,
     colors: ['#f0808c', '#f5a04c', '#f6d55f', '#fff4dc'],
     score: `4 Dm D3 A3 F4 D5
@@ -22,7 +22,7 @@ const PIECES = [
 4 Bbmaj7 Bb2 Bb3 A4 D5
 4 Eø7 E3 Bb3 G4 D5
 4 A7 A2 A3 G4 C#5
-5 Dm D2 A3 F4 A4`
+5 Dm D2 A3 F4 D5`
   },
   {
     id: 'grief', mood: 'Grief', line: 'The ground sinks by half steps', about: 'Built on the sinking bass line of Purcell’s Dido’s Lament',
@@ -185,7 +185,7 @@ const PIECES = [
 4 Bm7 B2 D4 A4 D5
 4 Em7 E3 B3 G4 D5
 4 A7 A2 A3 G4 C#5
-5 D D2 A3 F#4 A4`
+5 D D2 A3 F#4 D5`
   }
 ];
 const N = 4; // voices
