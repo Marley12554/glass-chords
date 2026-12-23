@@ -84,7 +84,7 @@ button#update{cursor:pointer}button#update:focus-visible{outline:2.5px solid #ff
 // Keeps an installed copy current. The app opens instantly from its saved copy, then asks the
 // server which build is newest. A newer one is downloaded, checked, saved, and switched to.
 {
-const BUILD = '7a7c9f792b3d', CACHE = 'glass-chords';
+const BUILD = '5a394163cf83', CACHE = 'glass-chords';
 const session = { get(k) { try { return sessionStorage.getItem(k); } catch { return null; } }, set(k, v) { try { sessionStorage.setItem(k, v); } catch {} }, drop(k) { try { sessionStorage.removeItem(k); } catch {} } };
 const home = new URL('./', location.href).href;
 let pill = null, busy = false, touched = false;
@@ -156,7 +156,7 @@ const PIECES = [
     sky: 'sea', beat: 0.909, glide: 0.4, vib: [5.5, 28], lead: 2, wet: 0.34, gain: 0.92,
     colors: ['#f0808c', '#f5a04c', '#f6d55f', '#fff4dc'],
     score: `4 Dm D3 A3 F4 D5
-4 Gm7 G2 Bb3 F4 D5
+4 Gsus2 G2 A3 G4 D5
 4 C7 C3 Bb3 G4 E5
 4 Fmaj7 F3 C4 A4 E5
 4 Bbmaj7 Bb2 Bb3 A4 D5
