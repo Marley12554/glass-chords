@@ -91,11 +91,19 @@ function follow() {
 page.addEventListener('scroll', follow, { passive: true });
 let W = 1, H = 1, clipTop = 300, miniDirty = true;
 const stage = panes.find(p => p.stage);
+// iOS can move things after launch (the status bar area, the screen height) without a resize event,
+// so the page's real shape is compared every frame and the glass follows whatever changed.
+let shape = '';
+const measure = () => [innerWidth, innerHeight, $('#bar').offsetTop, stage.el.offsetTop, stage.el.offsetHeight, page.offsetTop, page.clientHeight, list.offsetHeight].join();
 function layout() {
-  W = innerWidth; H = innerHeight;
+  // An installed iPhone app can report a screen that is short by exactly the status bar.
+  const short = screen.height - innerHeight, bar = $('#bar').offsetTop - 16;
+  if (navigator.standalone && innerHeight > innerWidth && bar > 0 && Math.abs(short - bar) < 4) root.style.setProperty('--full', screen.height + 'px'); else root.style.removeProperty('--full');
+  W = innerWidth; H = $('#gl').clientHeight || innerHeight;
   $('#run').style.height = Math.max(0, list.offsetHeight - page.clientHeight) + 'px'; follow();
   panes.forEach(p => { p.el.style.transform = p.key = ''; const r = p.el.getBoundingClientRect(); Object.assign(p, { x: r.left + r.width / 2, y: r.top + r.height / 2 + (p.fixed ? 0 : scrolled), w: r.width, h: r.height, r: parseFloat(getComputedStyle(p.el).borderRadius) }); });
   clipTop = stage.y + stage.h / 2 + 2;
+  shape = measure();
   miniDirty = true;
 }
 new ResizeObserver(layout).observe($('#tiles')); addEventListener('resize', layout);
@@ -297,7 +305,7 @@ const NOW = 0.38; // where 'now' sits across the stage: past to the left, what's
 const rows = Array.from({ length: N }, () => []);
 const lines = new Float32Array(8 * 64);
 function ribbonsFor(vis, strips, dotted) {
-  const { piece, now } = vis, left = stage.x - stage.w / 2, speed = vis.speed = clamp(stage.w * 0.088, 46, 108), headX = vis.headX = left + stage.w * NOW, step = 3;
+  const { piece, now } = vis, left = stage.x - stage.w / 2, speed = vis.speed = clamp(stage.w * 0.088, 58, 108), headX = vis.headX = left + stage.w * NOW, step = Math.min(3, speed / piece.vib[0] / 12); // at least 12 points per tremble, or it draws as zigzags
   const top = stage.y - stage.h / 2 + Math.min(96, stage.h * 0.27), bottom = stage.y + stage.h / 2 - 30, semis = piece.high - piece.low;
   const scale = Math.min((bottom - top) / semis, 14), mid = (top + bottom) / 2, centre = (piece.low + piece.high) / 2, swing = 1.5;
   const yOf = o => mid - (o.n - centre + o.vib * swing) * scale, dt = step / speed, live = vis.playing !== false, stopAt = live ? now : vis.end;
@@ -354,6 +362,7 @@ function frame(ms) {
   if (document.hasFocus() && ++frames > 40) { slow = mix(slow, dt, 0.05); if (slow > 0.026 && quality > 0.5) { quality *= 0.82; slow = 0.016; frames = 0; } }
 }
 function step(dt) {
+  if (measure() !== shape) layout();
   follow();
   const move = calm.matches ? 0.25 : 1;
   time += dt;

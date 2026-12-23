@@ -10,11 +10,11 @@
 <style>
 :root{color-scheme:dark;--sat:env(safe-area-inset-top,0px);--ink:#fff;--soft:rgba(255,255,255,.82);--gut:clamp(16px,3.2vw,40px);--top:92px;--stage:clamp(240px,40vh,460px);--side:max(var(--gut),calc((100vw - 1320px)/2 + var(--gut)))}
 *{box-sizing:border-box;min-width:0}
-html,body{height:100%;margin:0;background:#050a24;color:var(--ink);overflow:hidden}
+html,body{height:var(--full,100%);margin:0;background:#050a24;color:var(--ink);overflow:hidden}
 body{font:500 16px/1.4 Figtree,-apple-system,"Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased;text-shadow:0 1px 10px rgba(0,0,0,.38),0 0 2px rgba(0,0,0,.25)}
 button,input{font:inherit;color:inherit}
-#gl{position:fixed;inset:0;width:100%;height:100%;display:block}
-#page{position:fixed;left:0;right:0;bottom:0;top:calc(var(--sat) + var(--top) + var(--stage) + 4px);overflow-y:auto;overflow-x:hidden;overscroll-behavior:none;scrollbar-width:none}
+#gl{position:fixed;left:0;top:0;width:100%;height:var(--full,100%);display:block}
+#page{position:fixed;left:0;right:0;top:calc(var(--sat) + var(--top) + var(--stage) + 4px);height:calc(var(--full,100%) - var(--sat) - var(--top) - var(--stage) - 4px);overflow-y:auto;overflow-x:hidden;overscroll-behavior:none;scrollbar-width:none}
 /* The scroller itself holds still content. view.js moves #list, in the same frame it draws the glass. */
 #hold{position:sticky;top:0;height:100%;overflow:clip}
 #list{will-change:transform}

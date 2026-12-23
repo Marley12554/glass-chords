@@ -16,8 +16,8 @@ const PIECES = [
     sky: 'sea', beat: 0.909, glide: 0.4, vib: [5.5, 28], lead: 2, wet: 0.34, gain: 0.92,
     colors: ['#f0808c', '#f5a04c', '#f6d55f', '#fff4dc'],
     score: `4 Dm D3 A3 F4 D5
-4 Gm G2 Bb3 G4 D5
-4 C7 C3 C4 Bb4 E5
+4 Gm7 G2 Bb3 F4 D5
+4 C7 C3 Bb3 G4 E5
 4 Fmaj7 F3 C4 A4 E5
 4 Bbmaj7 Bb2 Bb3 A4 D5
 4 Eø7 E3 Bb3 G4 D5

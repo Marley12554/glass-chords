@@ -30,6 +30,8 @@ with sync_playwright() as p:
         seen.append(g.evaluate("(()=>{const r=document.activeElement.getBoundingClientRect(),q=document.querySelector('#page').getBoundingClientRect();return r.top>=q.top-1&&r.bottom<=q.bottom+1})()"))
     print('every tile reachable by keyboard', all(seen), seen.count(True))
     g.evaluate("document.querySelector('#play-acceptance').click()"); g.wait_for_timeout(800)
+    off = g.evaluate('''async()=>{document.documentElement.style.setProperty('--sat','59px');await new Promise(r=>setTimeout(r,700));
+      const y=document.querySelector('#stage').getBoundingClientRect().top;return y}'''); g.screenshot(path='/tmp/shifted.png'); print('status bar appears late, stage text at', off)
     print('plays', g.inner_text('#title'), errs)
     release('while-playing'); g.evaluate("document.dispatchEvent(new Event('visibilitychange'))"); g.wait_for_timeout(1500)
     print('while playing:', g.inner_text('#update'), '| still playing', g.inner_text('#title')); g.close()
