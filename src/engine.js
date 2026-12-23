@@ -17,7 +17,7 @@ const PIECES = [
     colors: ['#f0808c', '#f5a04c', '#f6d55f', '#fff4dc'],
     score: `4 Dm D3 A3 F4 D5
 4 Gsus2 G2 A3 G4 D5
-4 C7 C3 Bb3 G4 E5
+4 C7 C3 C4 Bb4 E5
 4 Fmaj7 F3 C4 A4 E5
 4 Bbmaj7 Bb2 Bb3 A4 D5
 4 Eø7 E3 Bb3 G4 D5
