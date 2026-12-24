@@ -28,7 +28,7 @@ button,input{font:inherit;color:inherit}
 /* In the installed phone app, content fades out as it passes under the clock. */
 .clock #hold{-webkit-mask:linear-gradient(transparent calc(var(--sat) - 18px),#000 calc(var(--sat) + 8px));mask:linear-gradient(transparent calc(var(--sat) - 18px),#000 calc(var(--sat) + 8px))}
 #page::-webkit-scrollbar{display:none}
-.wrap{max-width:1320px;margin:0 auto;padding:calc(var(--sat) + var(--top) + var(--stage) + 16px) var(--gut) calc(20px + env(safe-area-inset-bottom,0px))}
+.wrap{max-width:1320px;margin:0 auto;padding:calc(var(--sat) + var(--top) + var(--stage) + 92px) var(--gut) calc(20px + env(safe-area-inset-bottom,0px))}
 
 #bar{position:absolute;z-index:3;top:calc(16px + var(--sat));right:var(--side);height:56px;display:flex;align-items:center;padding:0 18px 0 10px;border-radius:28px}
 #skies{display:flex;border:0;margin:0;padding:0}
@@ -49,7 +49,16 @@ button,input{font:inherit;color:inherit}
 #skyName{width:140px;padding-left:10px;font-size:15px;white-space:nowrap}
 .loop{flex:none;width:44px;height:44px;border:0;padding:0;border-radius:22px;display:grid;place-items:center;background:none;color:rgba(255,255,255,.8);cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:background-color .15s,color .15s}.loop svg{width:22px;height:22px}.loop:focus-visible{outline:2px solid #fff;outline-offset:2px}
 .loop[aria-pressed=true],#editor #looped[aria-pressed=true]{color:#141a45;background:#fff}
-#loop{margin-right:10px}
+#deck{position:absolute;z-index:3;left:var(--side);right:var(--side);top:calc(var(--top) + var(--stage) + 12px + var(--sat));height:64px;display:flex;align-items:center;gap:8px;padding:0 10px;border-radius:32px}
+#restart{flex:none;width:44px;height:44px;border:0;padding:0;border-radius:22px;background:none;display:grid;place-items:center}#restart svg{width:23px}
+#deckplay{flex:none;width:48px;height:48px;border:0;padding:0;border-radius:50%;display:grid;place-items:center;color:#141a45;background:linear-gradient(#fff,#dbe2ff);box-shadow:inset 0 -2px 5px rgba(60,70,150,.3),0 3px 12px rgba(0,0,0,.3)}#deckplay svg{width:22px}#deckplay .stop,#deckplay[aria-pressed=true] .go{display:none}#deckplay[aria-pressed=true] .stop{display:block}
+#sound{margin-left:auto;height:44px;border:0;padding:0 16px 0 13px;border-radius:22px;display:flex;align-items:center;gap:8px;font-weight:600;font-size:15px;background:linear-gradient(rgba(150,172,255,.36),rgba(112,134,240,.24));box-shadow:inset 0 0 0 1px rgba(255,255,255,.24)}#sound svg,#voice svg{flex:none;width:19px;height:19px}#sound span,#voice span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#deck button{cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:scale .2s cubic-bezier(.3,1.7,.5,1)}#deck button:active{scale:.93}#deck :focus-visible{outline:2.5px solid #fff;outline-offset:2px}#sound.wait span{animation:wait 1s infinite alternate}@keyframes wait{to{opacity:.35}}
+#sounds{position:fixed;z-index:6;width:min(400px,calc(100vw - 24px));padding:16px;border-radius:28px;background:rgba(10,15,48,.96);box-shadow:inset 0 0 0 1px rgba(255,255,255,.28),0 14px 44px rgba(0,0,0,.5);text-shadow:none}#sounds[hidden]{display:none}#sounds h2{margin:0 4px 12px;font-weight:600;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#soundlist{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}#soundlist button{height:44px;padding:0 4px;border:0;border-radius:16px;font-size:14px;font-weight:600;white-space:nowrap;background:rgba(150,172,255,.18);cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}#soundlist [aria-pressed=true]{background:#fff;color:#141a45}#sounds :focus-visible{outline:2.5px solid #fff;outline-offset:2px}
+#sounds label{display:flex;align-items:baseline;gap:9px;margin:18px 4px 0;font-size:13px;color:var(--soft)}#sounds label b{font-size:17px;font-weight:600;color:#fff}
+#drama{appearance:none;-webkit-appearance:none;width:100%;height:44px;margin:0;background:none;cursor:pointer}#drama::-webkit-slider-runnable-track{height:7px;border-radius:4px;background:linear-gradient(90deg,#ffb054,#ff5a4d) 0/var(--v,0%) 100% no-repeat,rgba(255,255,255,.25)}#drama::-webkit-slider-thumb{-webkit-appearance:none;width:30px;height:22px;border-radius:11px;margin-top:-7.5px;background:#fff;box-shadow:0 2px 7px rgba(0,0,0,.4)}#drama::-moz-range-track{height:7px;border-radius:4px;background:rgba(255,255,255,.25)}#drama::-moz-range-thumb{width:30px;height:22px;border:0;border-radius:11px;background:#fff}
+.tell{position:fixed;z-index:7;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);padding:11px 20px;border-radius:22px;white-space:nowrap;font-weight:600;font-size:15px;background:rgba(14,20,58,.95);box-shadow:inset 0 0 0 1px rgba(255,255,255,.35)}
 #vol{display:flex;align-items:center;gap:8px;height:44px}
 #vol svg{width:18px;height:18px;flex:none;filter:drop-shadow(0 1px 3px rgba(0,0,0,.4))}
 #volume{appearance:none;-webkit-appearance:none;width:92px;height:44px;margin:0;background:none;cursor:pointer}
@@ -97,9 +106,9 @@ button#update{cursor:pointer}button#update:focus-visible{outline:2.5px solid #ff
 #editor{position:fixed;z-index:4;left:0;top:0;width:100%;height:var(--full,100%);display:flex;flex-direction:column;gap:10px;padding:calc(12px + var(--sat)) max(14px,calc((100vw - 1100px)/2)) calc(8px + env(safe-area-inset-bottom,0px));-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 #editor button{border:0;padding:0;background:none;font-weight:600;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:opacity .15s,background-color .15s,scale .2s cubic-bezier(.3,1.7,.5,1)}#editor button:active{scale:.94}#editor button:disabled{opacity:.32;cursor:default;scale:1}
 #editor :focus-visible{outline:2.5px solid #fff;outline-offset:2px}#editor #rollart:focus-visible{outline:0}
-#editor header{display:flex;align-items:center;gap:10px}#editor #cancel,#editor #store{height:44px;padding:0 18px;border-radius:22px;font-size:16px}#editor #store{color:#141a45;text-shadow:none;background:linear-gradient(#fff,#dbe2ff);box-shadow:inset 0 -2px 5px rgba(60,70,150,.3),0 4px 14px rgba(0,0,0,.3)}#count{flex:none;margin-right:-7px;padding:1px 7px;border-radius:9px;font-weight:600;font-size:14px;white-space:nowrap;font-variant-numeric:tabular-nums}#count.bump{animation:bump 1.4s}@keyframes bump{0%,45%{background:#fff;color:#141a45;text-shadow:none}}#rollart .fresh{opacity:0;pointer-events:none;animation:fresh 1.1s ease-out}@keyframes fresh{0%,18%{opacity:.75}}#bigchord.mid{font-size:32px}#bigchord.long{font-size:25px}#editor #undo{flex:none;margin-left:auto;width:44px;height:44px;border-radius:22px;display:grid;place-items:center}#undo svg{width:22px}
+#editor header{display:flex;align-items:center;gap:10px}#editor #cancel,#editor #store{height:44px;padding:0 18px;border-radius:22px;font-size:16px}#editor #store{color:#141a45;text-shadow:none;background:linear-gradient(#fff,#dbe2ff);box-shadow:inset 0 -2px 5px rgba(60,70,150,.3),0 4px 14px rgba(0,0,0,.3)}#count{flex:none;margin-right:-7px;padding:1px 7px;border-radius:9px;font-weight:600;font-size:14px;white-space:nowrap;font-variant-numeric:tabular-nums}#count.bump{animation:bump 1.4s}@keyframes bump{0%,45%{background:#fff;color:#141a45;text-shadow:none}}#rollart .fresh{opacity:0;pointer-events:none;animation:fresh 1.1s ease-out}@keyframes fresh{0%,18%{opacity:.75}}#bigchord.mid{font-size:32px}#bigchord.long{font-size:25px}#editor #copytext{margin-left:auto}#copytext.done{color:#8df0b8}#editor #undo,#editor #copytext{flex:none;width:44px;height:44px;border-radius:22px;display:grid;place-items:center}#undo svg,#copytext svg{width:22px}
 #trackname{flex:1;height:44px;padding:0 10px;border:0;border-radius:22px;background:none;font-weight:600;font-size:18px;text-align:center;text-shadow:inherit;-webkit-user-select:text;user-select:text}#trackname:hover,#trackname:focus{background:rgba(255,255,255,.12)}
-#readout{display:flex;align-items:center;gap:14px;flex:none;height:72px;overflow:hidden;padding:0 6px}#bigchord{flex:none;font-weight:600;font-size:44px;line-height:1.1;letter-spacing:-.03em;white-space:nowrap}#readout p{margin:0;font-size:15px;line-height:1.3}#rub{color:rgba(255,255,255,.8)}#rub.hard{color:#ffb0a6;font-weight:600}#rub.gentle{color:#ffe0a0}
+#readout{display:flex;align-items:center;gap:10px;flex:none;height:72px;overflow:hidden;padding:0 6px}#bigchord{flex:none;font-weight:600;font-size:44px;line-height:1.1;letter-spacing:-.03em;white-space:nowrap}#readout p{margin:0;font-size:15px;line-height:1.3}#rub{color:rgba(255,255,255,.8)}#rub.hard{color:#ffb0a6;font-weight:600}#rub.gentle{color:#ffe0a0}
 #roll{flex:1;min-height:170px;position:relative;overflow:hidden;border-radius:28px;text-shadow:none;-webkit-mask:linear-gradient(90deg,transparent 3px,#000 20px,#000 calc(100% - 20px),transparent calc(100% - 3px));mask:linear-gradient(90deg,transparent 3px,#000 20px,#000 calc(100% - 20px),transparent calc(100% - 3px))}
 #rollart{position:absolute;inset:0;display:block;touch-action:none;cursor:grab;font-family:inherit}#rollart:active{cursor:grabbing}#rollart .dot{cursor:ns-resize}#rollart text{pointer-events:none}
 #transport{flex:none;height:68px;display:flex;align-items:center;gap:10px;padding:0 18px 0 11px;border-radius:34px}#tempo{flex:none;min-width:58px;text-align:right;white-space:nowrap;font-size:14px}#bpm{font-weight:600;font-size:16px;font-variant-numeric:tabular-nums}
@@ -108,14 +117,14 @@ button#update{cursor:pointer}button#update:focus-visible{outline:2.5px solid #ff
 #speed{appearance:none;-webkit-appearance:none;flex:1;height:44px;margin:0;background:none;cursor:pointer}#speed::-webkit-slider-runnable-track{height:5px;border-radius:3px;background:rgba(255,255,255,.34)}#speed::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:20px;border-radius:10px;margin-top:-7.5px;background:#fff;box-shadow:0 2px 7px rgba(0,0,0,.4)}#speed::-moz-range-track{height:5px;border-radius:3px;background:rgba(255,255,255,.34)}#speed::-moz-range-thumb{width:28px;height:20px;border:0;border-radius:10px;background:#fff}
 .tray{flex:none;height:60px;display:grid;gap:7px}.five{grid-template-columns:1.05fr 1fr 1fr 1fr 1.3fr}.six{grid-template-columns:1fr .72fr 1fr 1fr 1fr 1fr}
 .tray button,.cell{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;font-size:13px;line-height:1;white-space:nowrap}.tray svg{width:20px;height:20px}
-#editor .tray button,#editor #rewind,#editor #looped,#editor #replay,#editor #copytext{border-radius:18px;background:linear-gradient(rgba(150,172,255,.36),rgba(112,134,240,.24));box-shadow:inset 0 0 0 1px rgba(255,255,255,.24),inset 0 1px 0 rgba(255,255,255,.34),0 3px 10px rgba(0,0,0,.28);text-shadow:0 1px 3px rgba(0,0,0,.35)}
+#editor .tray button,#editor #rewind,#editor #looped,#editor #replay,#editor #voice{border-radius:18px;background:linear-gradient(rgba(150,172,255,.36),rgba(112,134,240,.24));box-shadow:inset 0 0 0 1px rgba(255,255,255,.24),inset 0 1px 0 rgba(255,255,255,.34),0 3px 10px rgba(0,0,0,.28);text-shadow:0 1px 3px rgba(0,0,0,.35)}
 #editor .tray button:disabled{opacity:1;color:rgba(255,255,255,.36);background:rgba(120,140,230,.09);box-shadow:inset 0 0 0 1px rgba(255,255,255,.1)}
 @media(hover:hover){#editor .tray button:not(:disabled):hover{background:rgba(160,180,255,.45)}}
-#editor .tray button.hit,#editor #rewind.hit,#editor #replay.hit,#editor #copytext.hit,#editor #undo.hit{background:#fff;color:#141a45;text-shadow:none;scale:.95}
+#editor .tray button.hit,#editor #rewind.hit,#editor #replay.hit,#editor #voice.hit,#editor #copytext.hit,#editor #undo.hit{background:#fff;color:#141a45;text-shadow:none;scale:.95}
 .cell{font-weight:600}#who{width:21px;height:21px;border-radius:50%}#beats b{font-size:21px;font-weight:600;font-variant-numeric:tabular-nums}
 #editor .tray #again[aria-pressed=true]{background:#fff;color:#141a45;text-shadow:none}
 #editor footer{flex:none;display:flex;align-items:center;gap:7px}#editor footer button{white-space:nowrap;height:40px;padding:0 13px;font-size:14px}#editor footer div{margin-left:auto;display:grid;justify-items:end;gap:1px;text-align:right}
-#editor #replay{display:flex;align-items:center;gap:9px;padding-left:9px}#replay i{flex:none;position:relative;width:34px;height:21px;border-radius:11px;background:rgba(5,9,34,.55);box-shadow:inset 0 0 0 1px rgba(255,255,255,.35);transition:background-color .15s}#replay i:after{content:'';position:absolute;left:3px;top:3px;width:15px;height:15px;border-radius:50%;background:#fff;transition:translate .15s}#replay[aria-checked=true] i{background:#5fdc9a}#replay[aria-checked=true] i:after{translate:13px 0}#replay.hit i{background:#8b93bd}
+#editor #voice{display:flex;align-items:center;gap:7px;min-width:0}#editor #replay{display:flex;flex:none;align-items:center;gap:9px;padding-left:9px}#replay i{flex:none;position:relative;width:34px;height:21px;border-radius:11px;background:rgba(5,9,34,.55);box-shadow:inset 0 0 0 1px rgba(255,255,255,.35);transition:background-color .15s}#replay i:after{content:'';position:absolute;left:3px;top:3px;width:15px;height:15px;border-radius:50%;background:#fff;transition:translate .15s}#replay[aria-checked=true] i{background:#5fdc9a}#replay[aria-checked=true] i:after{translate:13px 0}#replay.hit i{background:#8b93bd}
 footer small{white-space:nowrap;font-size:12.5px;line-height:1.2;color:rgba(255,255,255,.75)}
 .plain #editor [data-pane]{background:rgba(10,16,50,.6);box-shadow:inset 0 0 0 1px rgba(255,255,255,.3)}
 @media(max-width:640px){#newtrack{flex:1 1 100%;justify-content:center}#bigchord:not(.mid):not(.long){font-size:36px}#readout p{font-size:14px}}
@@ -125,7 +134,7 @@ footer small{white-space:nowrap;font-size:12.5px;line-height:1.2;color:rgba(255,
   :root{--top:170px;--stage:clamp(230px,34vh,360px)}
   .tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.tiles button{border-radius:26px}#stage{border-radius:26px}
   .tiles span{left:15px;right:15px;bottom:12px}.tiles b{font-size:18px}.tiles small{font-size:13px;padding-right:26px}.tiles svg{right:12px;bottom:12px}
-  #bar{left:16px;right:16px;padding:0 8px;justify-content:center}#skyName,#vol{display:none}#loop{position:absolute;right:0;top:66px;margin:0;box-shadow:inset 0 0 0 1px rgba(255,255,255,.24)}#loop[aria-pressed=false]{background:rgba(150,172,255,.22)}#now{padding-right:60px}#skies{flex:1;justify-content:space-between}
+  #bar{left:16px;right:16px;padding:0 8px;justify-content:center}#skyName,#vol{display:none}#skies{flex:1;justify-content:space-between}
 }
 </style>
 </head>
@@ -134,7 +143,7 @@ footer small{white-space:nowrap;font-size:12.5px;line-height:1.2;color:rgba(255,
 // Keeps an installed copy current. The app opens instantly from its saved copy, then asks the
 // server which build is newest. A newer one is downloaded, checked, saved, and switched to.
 {
-const BUILD = '3222adc5ea11', CACHE = 'glass-chords';
+const BUILD = '61f4d8609ead', CACHE = 'glass-chords';
 const session = { get(k) { try { return sessionStorage.getItem(k); } catch { return null; } }, set(k, v) { try { sessionStorage.setItem(k, v); } catch {} }, drop(k) { try { sessionStorage.removeItem(k); } catch {} } };
 const home = new URL('./', location.href).href;
 let pill = null, busy = false, touched = false, waiting = '';
@@ -184,7 +193,6 @@ addEventListener('online', check);
 <div id="bar" data-glass>
   <fieldset id="skies"><legend>Background</legend></fieldset>
   <div id="skyName">Nebula</div>
-  <button type="button" class="loop" id="loop" aria-label="Loop" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 2.5l3.5 3.5L17 9.5"/><path d="M3.5 11.5V10a4 4 0 0 1 4-4h13"/><path d="M7 21.5L3.5 18 7 14.5"/><path d="M20.5 12.5V14a4 4 0 0 1-4 4h-13"/></svg></button>
   <label id="vol" title="Volume"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="currentColor"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/></svg>
   <input id="volume" type="range" min="0" max="100" value="80" aria-label="Volume"></label>
 </div>
@@ -192,6 +200,7 @@ addEventListener('online', check);
 <div id="palette" role="group" aria-label="Color themes" hidden></div>
 <header id="now"><h1 id="title">Glass chords</h1><p id="how">Pick a tile. Only the notes about to move will tremble.</p></header>
 <div id="stage" data-glass><p id="chord" aria-hidden="true"></p><div id="names" aria-hidden="true"></div><div id="coming" aria-hidden="true"></div></div>
+<div id="deck" data-glass data-calm=".45"><button type="button" id="restart" aria-label="Restart the track"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 5v14"/><path d="M19 6.2v11.6L10 12z" fill="currentColor"/></svg></button><button type="button" id="deckplay" aria-pressed="false"><svg class="go" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5.2c0-1 1.1-1.6 2-1.1l10.6 6.6c.9.5.9 1.8 0 2.4L9 19.8c-.9.5-2-.1-2-1.1z"/></svg><svg class="stop" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="5.5" y="4.5" width="4.6" height="15" rx="1.6"/><rect x="13.9" y="4.5" width="4.6" height="15" rx="1.6"/></svg></button><button type="button" class="loop" id="loop" aria-label="Loop" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 2.5l3.5 3.5L17 9.5"/><path d="M3.5 11.5V10a4 4 0 0 1 4-4h13"/><path d="M7 21.5L3.5 18 7 14.5"/><path d="M20.5 12.5V14a4 4 0 0 1-4 4h-13"/></svg></button><button type="button" id="sound" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 17.5V5l11-2v12.5"/><circle cx="6" cy="17.5" r="3"/><circle cx="17" cy="15.5" r="3"/></svg><span></span></button></div>
 <main class="wrap"><ul id="tiles" class="tiles"></ul>
 <section id="studio" aria-labelledby="studioname"><h2 id="studioname">Editor</h2><p>Write your own track, or duplicate one above and edit it.</p>
 <div id="desk" data-glass data-calm="1"><svg id="demo" viewBox="0 0 640 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true"></svg><div><p><b>Drag four singers up and down.</b> It names the chord as you go and tells you which notes clash.</p><button type="button" id="newtrack"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>New track</button></div></div>
@@ -200,13 +209,14 @@ addEventListener('online', check);
 
 <section id="editor" aria-label="Track editor" hidden>
   <header><button type="button" id="cancel" data-pane="0.35">Cancel</button><input id="trackname" type="text" maxlength="24" aria-label="Track name" autocomplete="off"><button type="button" id="store">Save</button></header>
-  <div id="readout" role="status"><strong id="bigchord"></strong><div><p id="words"></p><p id="rub"></p></div><button type="button" id="undo" data-pane="0.35" aria-label="Undo"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 5 4 9.5 8.5 14M4.5 9.5H14a5.5 5.5 0 0 1 0 11h-3"/></svg></button></div>
+  <div id="readout" role="status"><strong id="bigchord"></strong><div><p id="words"></p><p id="rub"></p></div><button type="button" id="copytext" data-pane="0.35" aria-label="Copy the track as text" title="Copy as text"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1.2"/><path d="M9 12h6M9 16h4"/></svg></button><button type="button" id="undo" data-pane="0.35" aria-label="Undo"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 5 4 9.5 8.5 14M4.5 9.5H14a5.5 5.5 0 0 1 0 11h-3"/></svg></button></div>
   <div id="roll" data-pane="1"><svg id="rollart" tabindex="0" role="application" aria-label="Drag a note up or down, or drag empty space to scroll. Arrow keys move the selected note and chord."></svg></div>
   <div id="transport" data-pane="0.45"><button type="button" id="rewind" aria-label="Back to the start"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 5v14"/><path d="M19 6.2v11.6L10 12z" fill="currentColor"/></svg></button><button type="button" id="playdraft" aria-pressed="false" aria-label="Play from the bar"><svg class="go" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5.2c0-1 1.1-1.6 2-1.1l10.6 6.6c.9.5.9 1.8 0 2.4L9 19.8c-.9.5-2-.1-2-1.1z"/></svg><svg class="stop" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="5.5" y="4.5" width="4.6" height="15" rx="1.6"/><rect x="13.9" y="4.5" width="4.6" height="15" rx="1.6"/></svg></button><button type="button" class="loop" id="looped" aria-label="Loop" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 2.5l3.5 3.5L17 9.5"/><path d="M3.5 11.5V10a4 4 0 0 1 4-4h13"/><path d="M7 21.5L3.5 18 7 14.5"/><path d="M20.5 12.5V14a4 4 0 0 1-4 4h-13"/></svg></button><input id="speed" aria-label="Speed, in beats a minute" type="range" min="40" max="180" step="1"><span id="tempo"><output id="bpm" for="speed"></output> bpm</span></div>
   <div class="tray five"><div class="cell"><i id="who"></i><span id="whatnote"></span></div><button type="button" id="down"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M6 13l6 6 6-6"/></svg><span>Down</span></button><button type="button" id="up"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg><span>Up</span></button><button type="button" id="mute"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM16 9.5l5 5M21 9.5l-5 5"/></svg><span>Silence</span></button><button type="button" id="again" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 0 1 13.7-5.6L20 8.5M20 4v4.5h-4.5M20 12a8 8 0 0 1-13.7 5.6L4 15.5M4 20v-4.5h4.5"/></svg><span>Sing again</span></button></div>
   <div class="tray six"><button type="button" id="shorter"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/></svg><span>Shorter</span></button><div class="cell" id="beats"><b></b><span></span></div><button type="button" id="longer"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg><span>Longer</span></button><button type="button" id="split"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M8 8l-4 4 4 4M16 8l4 4-4 4"/></svg><span>Split</span></button><button type="button" id="dupe"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="3"/><path d="M16 4.5H7A2.5 2.5 0 0 0 4.5 7v9"/></svg><span>Repeat</span></button><button type="button" id="remove"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l.8 12.5h9.400L17.5 7"/></svg><span>Delete</span></button></div>
-  <footer><button type="button" id="replay" role="switch" aria-checked="false"><i></i>Replay held notes</button><button type="button" id="copytext">Copy text</button><div><span id="count"></span><small id="saved"></small></div></footer>
+  <footer><button type="button" id="replay" role="switch" aria-checked="false"><i></i>Replay held</button><button type="button" id="voice" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 17.5V5l11-2v12.5"/><circle cx="6" cy="17.5" r="3"/><circle cx="17" cy="15.5" r="3"/></svg><span></span></button><div><span id="count"></span><small id="saved"></small></div></footer>
 </section>
+<div id="sounds" role="dialog" aria-labelledby="soundtitle" hidden><h2 id="soundtitle"></h2><div id="soundlist"></div><label for="drama"><b>Drama</b><span>Bigger hall, swells, deep bass, drums</span></label><input id="drama" type="range" min="0" max="100" step="5"></div>
 <div id="menu" role="menu" hidden><button type="button" role="menuitem" id="dupetrack">Duplicate</button><button type="button" role="menuitem" id="change">Edit</button><button type="button" role="menuitem" id="scrap">Delete</button></div>
 <dialog id="ask" aria-labelledby="asktitle" aria-describedby="asktext"><h2 id="asktitle"></h2><p id="asktext"></p><div><button type="button" id="no"></button><button type="button" id="yes"></button></div></dialog>
 
@@ -268,12 +278,12 @@ const toMidi = s => {
 
 // Each line of a score: beats, chord name, then the voices.
 // Four voices, low to high. A dash means that voice is silent. A dot means the same chord, new note.
-// Every piece is played on the same organ. The tunes are relatives: most take one step up, then fall.
+// sound: which instrument plays it (see INSTRUMENTS). The tunes are relatives: most take one step up, then fall.
 // about: where the pattern comes from. glide: seconds of slide before each chord, landing on the beat.
 // vib: [rate, depth in cents]. lead: the voice that trembles first on the last chord.
 const PIECES = [
   {
-    id: 'tragedy', mood: 'Tragedy', line: 'One step up, then a long fall', about: 'Chords falling by fifths, as in Baroque arias and Autumn Leaves',
+    id: 'tragedy', sound: 'organ', mood: 'Tragedy', line: 'One step up, then a long fall', about: 'Chords falling by fifths, as in Baroque arias and Autumn Leaves',
     sky: 'sea', beat: 0.909, glide: 0.4, vib: [5.5, 28], lead: 2, wet: 0.34, gain: 0.92,
     colors: ['#f0808c', '#f5a04c', '#f6d55f', '#fff4dc'],
     score: `4 Dm D3 A3 F4 D5
@@ -286,7 +296,7 @@ const PIECES = [
 5 Dm D2 A3 F4 D5`
   },
   {
-    id: 'grief', mood: 'Grief', line: 'The ground sinks by half steps', about: 'Built on the sinking bass line of Purcell’s Dido’s Lament',
+    id: 'grief', sound: 'strings', mood: 'Grief', line: 'The ground sinks by half steps', about: 'Built on the sinking bass line of Purcell’s Dido’s Lament',
     sky: 'water', beat: 1.0, glide: 0.5, vib: [5.0, 28], lead: 3, wet: 0.34, gain: 1.02,
     colors: ['#6fa0ff', '#58c4c9', '#a9b8d8', '#eef3ff'],
     score: `4 Gm G3 Bb3 G4 D5
@@ -299,7 +309,7 @@ const PIECES = [
 5 Gm G2 Bb3 G4 Bb4`
   },
   {
-    id: 'elegy', mood: 'Elegy', line: 'One sigh, while the chords melt', about: 'Built on the slowly melting chords of Chopin’s E minor Prelude',
+    id: 'elegy', sound: 'piano', mood: 'Elegy', line: 'One sigh, while the chords melt', about: 'Built on the slowly melting chords of Chopin’s E minor Prelude',
     sky: 'nebula', beat: 0.74, glide: 0.26, vib: [5.2, 26], lead: 2, wet: 0.34, gain: 0.97,
     colors: ['#7f8cff', '#3fb7c4', '#c08cff', '#f3eaff'],
     score: `3 Em/G G3 B3 E4 B4
@@ -320,7 +330,7 @@ const PIECES = [
 5 Em E2 G3 E4 G4`
   },
   {
-    id: 'farewell', mood: 'Farewell', line: 'Four steps down, twice', about: 'Built on the four falling bass notes of Monteverdi’s Lament of the Nymph',
+    id: 'farewell', sound: 'winds', mood: 'Farewell', line: 'Four steps down, twice', about: 'Built on the four falling bass notes of Monteverdi’s Lament of the Nymph',
     sky: 'dusk', beat: 0.85, glide: 0.4, vib: [5.4, 27], lead: 3, wet: 0.34, gain: 0.96,
     colors: ['#8a7bff', '#e07bb0', '#ff9a7a', '#ffe9df'],
     score: `4 Fm F3 Ab3 F4 C5
@@ -335,7 +345,7 @@ const PIECES = [
 5 Fm F2 F3 Ab3 F4`
   },
   {
-    id: 'regret', mood: 'Regret', line: 'A bright chord goes dark', about: 'Built on the major chord that turns minor, from a hundred old ballads',
+    id: 'regret', sound: 'epiano', mood: 'Regret', line: 'A bright chord goes dark', about: 'Built on the major chord that turns minor, from a hundred old ballads',
     sky: 'dusk', beat: 0.86, glide: 0.42, vib: [5.3, 27], lead: 2, wet: 0.34, gain: 1.00,
     colors: ['#c98bff', '#ff8e7a', '#ffc08a', '#fff0d2'],
     score: `4 Bb Bb2 D4 Bb4 F5
@@ -349,7 +359,7 @@ const PIECES = [
 5 Bb Bb2 Bb3 D4 Bb4`
   },
   {
-    id: 'longing', mood: 'Longing', line: 'Reaches, and has to let go', about: 'Built on a progression so loved in Japanese pop it’s called the royal road',
+    id: 'longing', sound: 'harp', mood: 'Longing', line: 'Reaches, and has to let go', about: 'Built on a progression so loved in Japanese pop it’s called the royal road',
     sky: 'aurora', beat: 0.88, glide: 0.4, vib: [5.6, 29], lead: 3, wet: 0.34, gain: 1.05,
     colors: ['#39c9a0', '#8fe07a', '#f2e66b', '#ffffff'],
     score: `4 Gmaj7 G2 D4 B4 F#5
@@ -361,7 +371,7 @@ const PIECES = [
 5 D D2 D4 F#4 D5`
   },
   {
-    id: 'memory', mood: 'Memory', line: 'Walking home the long way', about: 'Built on the chords of Pachelbel’s Canon',
+    id: 'memory', sound: 'musicbox', mood: 'Memory', line: 'Walking home the long way', about: 'Built on the chords of Pachelbel’s Canon',
     sky: 'solar', beat: 0.8, glide: 0.38, vib: [5.2, 24], lead: 3, wet: 0.34, gain: 1.02,
     colors: ['#ff8f5a', '#ffc05c', '#ffe680', '#ffffff'],
     score: `4 A A2 E4 A4 C#5
@@ -375,7 +385,7 @@ const PIECES = [
 5 A A2 A3 C#4 A4`
   },
   {
-    id: 'prayer', mood: 'Prayer', line: 'Each clash slowly gives way', about: 'Built on chains of clashing notes that give way, as in Corelli’s church sonatas',
+    id: 'prayer', sound: 'choir', mood: 'Prayer', line: 'Each clash slowly gives way', about: 'Built on chains of clashing notes that give way, as in Corelli’s church sonatas',
     sky: 'nebula', beat: 0.92, glide: 0.4, vib: [5.2, 27], lead: 3, wet: 0.34, gain: 0.97,
     colors: ['#6f9bff', '#8fd8ff', '#d7b8ff', '#ffffff'],
     score: `4 Am A3 E4 C5 E5
@@ -392,7 +402,7 @@ const PIECES = [
 5 Am A2 A3 E4 A4`
   },
   {
-    id: 'vigil', mood: 'Vigil', line: 'A slow procession', about: 'Built on La Folia, a pattern composers have borrowed for over 400 years',
+    id: 'vigil', sound: 'reed', mood: 'Vigil', line: 'A slow procession', about: 'Built on La Folia, a pattern composers have borrowed for over 400 years',
     sky: 'sea', beat: 0.98, glide: 0.36, vib: [5.0, 26], lead: 3, wet: 0.34, gain: 1.01,
     colors: ['#ff8a70', '#ffb45e', '#ffe08a', '#fff7e6'],
     score: `3 Bm B2 F#4 B4 D5
@@ -406,7 +416,7 @@ const PIECES = [
 4 Bm B2 D4 F#4 B4`
   },
   {
-    id: 'defiance', mood: 'Defiance', line: 'Falls, comes back higher', about: 'Built on the four chords behind countless modern anthems',
+    id: 'defiance', sound: 'brass', mood: 'Defiance', line: 'Falls, comes back higher', about: 'Built on the four chords behind countless modern anthems',
     sky: 'solar', beat: 0.72, glide: 0.32, vib: [5.8, 30], lead: 3, wet: 0.34, gain: 0.91,
     colors: ['#ff6b5e', '#ff9d45', '#ffd84f', '#ffffff'],
     score: `4 Cm C3 G3 Eb4 C5
@@ -422,7 +432,7 @@ const PIECES = [
 5 Cm C3 C4 G4 Eb5`
   },
   {
-    id: 'devotion', mood: 'Devotion', line: 'A long walk down, unafraid', about: 'Built on the walking bass of Bach’s Air on the G String',
+    id: 'devotion', sound: 'glass', mood: 'Devotion', line: 'A long walk down, unafraid', about: 'Built on the walking bass of Bach’s Air on the G String',
     sky: 'aurora', beat: 0.86, glide: 0.4, vib: [5.3, 25], lead: 2, wet: 0.34, gain: 1.07,
     colors: ['#5f8dff', '#6fd0c0', '#ffc46b', '#fdf6ff'],
     score: `4 G G3 D4 B4 D5
@@ -436,7 +446,7 @@ const PIECES = [
 5 G G2 G3 D4 B4`
   },
   {
-    id: 'acceptance', mood: 'Acceptance', line: 'The same tune, finally at peace', about: 'Tragedy’s melody, note for note. Only the chords beneath it have changed',
+    id: 'acceptance', sound: 'synth', mood: 'Acceptance', line: 'The same tune, finally at peace', about: 'Tragedy’s melody, note for note. Only the chords beneath it have changed',
     sky: 'water', beat: 0.94, glide: 0.45, vib: [5.2, 24], lead: 2, wet: 0.34, gain: 1.02,
     colors: ['#3fb6d9', '#5fdcc0', '#f6d55f', '#fff4dc'],
     score: `4 D D3 A3 F#4 D5
@@ -449,8 +459,8 @@ const PIECES = [
 5 D D2 A3 F#4 D5`
   },
   {
-    id: 'dune', mood: 'Dune', line: 'The sand shifts by a half step', about: 'Built on the chords of Hans Zimmer’s Paul’s Dream, in a new arrangement',
-    sky: 'desert', ownSky: true, beat: 0.92, glide: 0.45, vib: [5.0, 30], lead: 2, wet: 0.42, gain: 0.96,
+    id: 'dune', sound: 'voices', mood: 'Dune', line: 'The sand shifts by a half step', about: 'Built on the chords of Hans Zimmer’s Paul’s Dream, in a new arrangement',
+    sky: 'desert', ownSky: true, drama: 0.75, beat: 0.92, glide: 0.45, vib: [5.0, 30], lead: 2, wet: 0.42, gain: 0.96,
     colors: ['#e2703a', '#f0a04b', '#ffd27a', '#fff3dc'],
     score: `4 Dm D3 A3 F4 D5
 4 Bb Bb2 Bb3 F4 D5
@@ -472,6 +482,7 @@ const prettyChord = n => n.replace(/#/g, '♯').replace(/([A-G])b/g, '$1♭').re
 // has just arrived waits until halfway. A voice left over from the last chord has
 // become the tense note, so it starts at once. A voice that will stay put is still.
 const TAIL = 1.6, BREATH = 0.45;
+let looping = false;
 function prepare(p) {
   let t = 0, shown = '';
   const add = (beats, name, same, notes, names, again) => { p.chords.push({ t, d: beats * p.beat, name, same, notes, names, again }); t += beats * p.beat; };
@@ -488,35 +499,53 @@ function prepare(p) {
   p.low = Math.min(...all, 74); p.high = Math.max(...all, p.low + 5);
   return arrange(p);
 }
-// Works out what each voice does. Played once, the last chord fades away. Looped (`round`), the last
-// chord leads straight back into the first, on the beat, the way any other chord change does.
-let looping = false;
-function arrange(p, round = looping) {
-  const cs = p.chords, last = cs.length - 1, t = p.total;
-  p.round = round;
-  p.length = round ? t : t + TAIL * 0.4 + BREATH;
-  p.end = round ? Infinity : Math.max(t * 0.5, t - TAIL * 0.6); // where the final chord starts to fade
-  const gap = c => Math.min(0.1, c.d * 0.25); // the breath before a note is sung again
+// ---------- The instruments ----------
+// The organ is built from pure tones as you listen. The rest are recordings, packed one file each:
+// zones are [pitch, where it starts, loop start, loop end, length, gain], in seconds (loop 0 = struck, dies away).
+// slide: how much of a piece's glide it uses. shake: how much it trembles before moving. early: how soon a note
+// starts so it has bloomed by the beat. attack and release: seconds. level: matched by measuring the same piece on each.
+const ZONES = {"strings":{"file":"sounds/strings.fc663557.mp3","zones":[[36.0,0.2,1.31,4.9228,5.023,1],[39.92,5.3028,1.31,4.8219,4.922,1],[43.0,10.3047,1.31,5.4867,5.587,1],[47.0,15.9715,1.31,4.878,4.978,1],[50.08,21.0295,1.31,4.7828,4.883,1],[53.02,25.9922,1.31,5.0942,5.194,1],[55.0,31.2665,1.31,5.3061,5.406,1],[58.98,36.7526,1.31,5.2412,5.341,1],[62.0,47.1984,1.31,5.483,5.583,1],[62.02,42.1739,1.31,4.8445,4.945,1],[65.98,52.8614,1.31,4.9226,5.023,1],[68.94,57.964,1.31,5.4483,5.548,1],[72.0,63.5923,1.31,5.4757,5.576,1],[76.04,69.248,1.31,4.9088,5.009,1],[79.04,74.3368,1.31,4.622,4.722,1],[83.02,79.1388,1.31,5.5081,5.608,1],[86.02,84.8269,1.31,5.266,5.366,1]]},"winds":{"file":"sounds/winds.aacc9690.mp3","zones":[[36.98,0.2,1.31,4.298,4.398,1],[41.0,4.678,1.31,4.7007,4.801,1],[45.0,9.5587,1.31,5.0014,5.101,1],[48.0,14.7401,1.31,4.414,4.514,1],[50.04,19.3341,1.31,4.3138,4.414,1],[53.02,23.8279,1.31,5.5094,5.609,1],[58.0,29.5173,1.31,5.1609,5.261,1],[59.96,39.6496,1.31,5.022,5.122,1],[62.02,34.8582,1.31,4.6114,4.711,1],[63.96,44.8517,1.31,4.9879,5.088,1],[68.96,50.0195,1.31,4.4713,4.571,1],[72.02,54.6708,1.31,4.4311,4.531,1],[75.98,59.282,1.31,5.1785,5.279,1],[81.12,64.6405,1.31,4.5526,4.653,1],[84.04,69.3731,1.31,5.5097,5.61,1]]},"brass":{"file":"sounds/brass.7ad4cb23.mp3","zones":[[33.92,0.2,1.31,5.2219,5.322,1],[38.94,5.6019,1.31,4.4701,4.57,1],[43.04,10.252,1.31,4.6512,4.751,1.18],[46.04,15.0832,1.31,5.4909,5.591,1],[49.96,20.7541,1.31,5.3168,5.417,1],[52.98,26.2509,1.31,5.4714,5.571,1],[57.0,31.9024,1.31,4.485,4.585,1],[59.96,36.5674,1.31,4.7926,4.893,1],[62.98,41.54,1.31,4.5278,4.628,1],[67.08,46.2478,1.31,5.2226,5.323,1],[69.94,51.6504,1.31,5.1552,5.255,1],[74.0,56.9856,1.31,5.3299,5.43,1],[76.94,62.4955,1.31,4.3216,4.422,1],[80.94,66.997,1.31,5.2141,5.314,1]]},"choir":{"file":"sounds/choir.370de994.mp3","zones":[[36,0.2,1.2736,2.5673,2.667,1],[40,2.9473,1.2736,2.9087,3.009,1],[44,6.0361,1.2736,2.303,2.403,1],[48,8.5191,1.2736,2.5894,2.689,1],[52,11.2885,1.2736,2.8184,2.918,1],[56,14.287,1.2736,2.6738,2.774,1],[60,17.1407,1.2736,2.8875,2.988,1],[64,20.2083,1.2736,2.5161,2.616,1],[68,22.9044,1.2736,2.6827,2.783,1],[72,25.7671,1.2736,2.3716,2.472,1],[76,28.3187,1.2736,2.684,2.784,1],[80,31.1827,1.2736,2.8515,2.952,1],[84,34.2142,1.2736,2.526,2.626,1]]},"voices":{"file":"sounds/voices.2b96ebc2.mp3","zones":[[36.08,0.2,1.2736,2.834,2.934,1],[39.92,3.214,1.2736,2.5121,2.612,1],[43.94,5.9061,1.2736,2.2759,2.376,1],[47.94,8.362,1.2736,2.7804,2.88,1],[52.08,11.3224,1.2736,2.4454,2.545,1],[55.94,13.9478,1.2736,2.748,2.848,1],[59.96,16.8758,1.2736,2.9369,3.037,1],[64.02,19.9927,1.2736,2.5968,2.697,1],[68.02,22.7695,1.2736,2.3236,2.424,1],[72.02,25.2731,1.2736,2.5297,2.63,1],[75.98,27.9828,1.2736,2.9352,3.035,1],[79.98,31.098,1.2736,2.5923,2.692,1],[83.88,33.8702,1.2736,2.7599,2.86,1]]},"reed":{"file":"sounds/reed.8e2d2631.mp3","zones":[[36.02,0.2,1.2736,2.7409,2.841,1],[40.02,3.1209,1.2736,2.2927,2.393,1],[44.0,5.5936,1.2736,2.3617,2.462,1],[48.0,8.1352,1.2736,2.7104,2.81,1],[52.0,11.0256,1.2736,2.6141,2.714,1],[55.96,13.8197,1.2736,2.6646,2.765,1],[59.94,16.6643,1.2736,2.4275,2.527,1],[64.04,19.2718,1.2736,2.6966,2.797,1],[67.98,22.1484,1.2736,2.7194,2.819,1],[71.98,25.0478,1.2736,2.8036,2.904,1],[75.98,28.0314,1.2736,2.5949,2.695,1],[79.98,30.8063,1.2736,2.4905,2.59,1],[83.98,33.4768,1.2736,2.2825,2.382,1]]},"epiano":{"file":"sounds/epiano.99b00017.mp3","zones":[[36.02,0.2,0,0,3.129,1],[40.0,3.4089,0,0,3.129,1],[44.0,6.6178,0,0,3.129,1],[47.98,9.8267,0,0,3.129,1],[52.02,13.0356,0,0,3.129,1],[56.02,16.2444,0,0,3.129,1],[60.02,19.4533,0,0,3.129,1],[63.98,22.6622,0,0,3.129,1],[68.0,25.8711,0,0,3.129,1],[72.0,29.08,0,0,3.129,1],[76.0,32.2889,0,0,3.129,1],[80.0,35.4978,0,0,3.129,1],[84.02,38.7067,0,0,3.129,1]]},"musicbox":{"file":"sounds/musicbox.a4b0817d.mp3","zones":[[36.04,0.2,0,0,3.129,1],[40.0,3.4089,0,0,3.129,1],[44.0,6.6178,0,0,3.129,1],[48.02,9.8267,0,0,3.129,1],[52.0,13.0356,0,0,3.129,1],[56.02,16.2444,0,0,3.129,1],[60.02,19.4533,0,0,3.129,1],[64.02,22.6622,0,0,3.129,1],[68.02,25.8711,0,0,3.129,1],[72.02,29.08,0,0,3.129,1],[76.0,32.2889,0,0,3.129,1],[80.02,35.4978,0,0,3.129,1],[84.02,38.7067,0,0,3.129,1]]},"piano":{"file":"sounds/piano.eef61585.mp3","zones":[[30.88,54.6667,0,0,6.0,1],[35.92,0.2,0,0,6.0,1],[42.98,6.28,0,0,6.0,1],[48.02,12.36,0,0,6.0,1],[55.0,18.44,0,0,6.0,1],[59.98,24.52,0,0,6.0,1],[67.0,30.6,0,0,6.0,1],[72.06,36.68,0,0,6.0,1],[79.06,42.76,0,0,6.0,1],[84.08,48.84,0,0,5.747,1]]},"harp":{"file":"sounds/harp.81afffcc.mp3","zones":[[37.92,0.2,0,0,6.0,1],[40.94,6.28,0,0,6.0,1],[44.98,12.36,0,0,6.0,1],[47.98,18.44,0,0,6.0,1],[51.96,24.52,0,0,6.0,1],[54.94,30.6,0,0,6.0,1],[58.9,36.68,0,0,6.0,1],[61.88,42.76,0,0,6.0,1],[64.98,48.84,0,0,6.0,1],[68.9,54.92,0,0,6.0,1],[71.88,61.0,0,0,6.0,1],[75.88,67.08,0,0,6.0,1],[78.96,73.16,0,0,5.945,1],[82.9,79.185,0,0,4.409,1]]},"glass":{"file":"sounds/glass.193dec3f.mp3","zones":[[34,0.2,1.25,5.25,5.36,1],[39,5.64,1.25,5.25,5.36,1],[44,11.08,1.25,5.25,5.36,1],[49,16.52,1.25,5.25,5.36,1],[54,21.96,1.25,5.25,5.36,1],[59,27.4,1.25,5.25,5.36,1],[64,32.84,1.25,5.25,5.36,1],[69,38.28,1.25,5.25,5.36,1],[74,43.72,1.25,5.25,5.36,1],[79,49.16,1.25,5.25,5.36,1],[84,54.6,1.25,5.25,5.36,1],[89,60.04,1.25,5.25,5.36,1]]},"synth":{"file":"sounds/synth.4c6f029f.mp3","zones":[[34,0.2,1.25,5.25,5.36,1],[39,5.64,1.25,5.25,5.36,1],[44,11.08,1.25,5.25,5.36,1],[49,16.52,1.25,5.25,5.36,1],[54,21.96,1.25,5.25,5.36,1],[59,27.4,1.25,5.25,5.36,1],[64,32.84,1.25,5.25,5.36,1],[69,38.28,1.25,5.25,5.36,1],[74,43.72,1.25,5.25,5.36,1],[79,49.16,1.25,5.25,5.36,1],[84,54.6,1.25,5.25,5.36,1],[89,60.04,1.25,5.25,5.36,1]]},"drum":{"file":"sounds/drum.98bcf47f.mp3","zones":[[36,0.2,0,0,3.334,1]]}};
+const INSTRUMENTS = {
+  organ: { name: 'Manor organ', slide: 1, shake: 1 },
+  strings: { name: 'Strings', slide: 0.8, shake: 0.5, early: 0.07, attack: 0.14, release: 0.13, level: 2.2 },
+  piano: { name: 'Piano', struck: true, ring: 0.14, level: 5.2 },
+  harp: { name: 'Harp', struck: true, ring: 0.55, level: 4.8 },
+  choir: { name: 'Choir', slide: 0.6, shake: 0.55, early: 0.07, attack: 0.14, release: 0.15, level: 2 },
+  voices: { name: 'Soft voices', slide: 1, shake: 0.7, early: 0.06, attack: 0.12, release: 0.14, level: 2.2 },
+  winds: { name: 'Woodwinds', slide: 0.3, shake: 0.4, early: 0.05, attack: 0.06, release: 0.09, level: 1.9 },
+  brass: { name: 'Brass', slide: 0.35, shake: 0.35, early: 0.05, attack: 0.07, release: 0.1, level: 1.8 },
+  reed: { name: 'Harmonium', slide: 0.35, shake: 0.4, early: 0.03, attack: 0.06, release: 0.07, level: 2.1 },
+  epiano: { name: 'Electric piano', struck: true, ring: 0.18, level: 3.7 },
+  musicbox: { name: 'Music box', struck: true, ring: 0.7, level: 4 },
+  glass: { name: 'Glass', slide: 1, shake: 0.6, early: 0.05, attack: 0.12, release: 0.3, level: 2.3 },
+  synth: { name: 'Night synth', slide: 1.1, shake: 0.7, early: 0.03, attack: 0.05, release: 0.16, level: 2.3 }
+};
+const instrumentOf = p => INSTRUMENTS[p.sound] || INSTRUMENTS.organ;
+
+// Works out what each voice does.
+function arrange(p) {
+  const cs = p.chords, last = cs.length - 1, t = p.total, inst = instrumentOf(p), slide = inst.struck ? 0 : inst.slide;
+  p.length = t + TAIL * 0.4 + BREATH; p.passes ??= 1; // passes: how many times round it will go
+  p.end = Math.max(t * 0.5, t - TAIL * 0.6); // where the final chord starts to fade
   p.voices = Array.from({ length: N }, (_, v) => {
-    const moves = [], shakes = [], spans = []; let sung = null; // spans: when this voice is sounding at all
+    // spans: when this voice is sounding at all. hits: a held note played again, over the top of itself. notes: each note on its own
+    const moves = [], shakes = [], spans = [], hits = [], notes = []; let sung = null;
+    const sing = (c, n) => notes.push({ t: c.t, e: Infinity, n }), close = (time, more) => Object.assign(notes.at(-1), { e: time, ...more });
     cs.forEach((c, i) => {
-      const n = c.notes[v], next = i < last ? cs[i + 1] : round ? cs[0] : null, before = i > 0 ? cs[i - 1].notes[v] : null;
-      if (n === null) { if (before !== null) spans.at(-1)[1] = c.t; return; }
-      if (before === null) { spans.push([c.t, Infinity]); if (sung !== null && sung !== n) moves.push({ t: c.t, g: 0.01, from: sung, n }); }
-      else if (before !== n) moves.push({ t: c.t, g: Math.min(p.glide, cs[i - 1].d * 0.4), from: before, n });
-      else if (c.again?.[v] || p.replay) { spans.at(-1)[1] = c.t - gap(cs[i - 1]); spans.push([c.t, Infinity]); } // same note, sung again
+      const n = c.notes[v], next = i < last ? cs[i + 1] : null, before = i > 0 ? cs[i - 1].notes[v] : null;
+      if (n === null) { if (before !== null) { spans.at(-1)[1] = c.t; close(c.t); } return; }
+      if (before === null) { spans.push([c.t, Infinity]); if (sung !== null && sung !== n) moves.push({ t: c.t, g: 0.01, from: sung, n }); sing(c, n); }
+      else if (before !== n) { const g = Math.max(0.03, Math.min(p.glide * slide, cs[i - 1].d * 0.4)); moves.push({ t: c.t, g, from: before, n }); close(c.t, { to: n, g }); sing(c, n); }
+      else if (c.again?.[v] || p.replay) { hits.push(c.t); close(c.t, { over: true }); sing(c, n); notes.at(-1).hit = true; }
       sung = n;
+      if (inst.struck) return;
       if (next && next.notes[v] !== null && next.notes[v] !== n) {
-        const off = c.t + c.d - Math.min(p.glide, c.d * 0.4), on = before === n ? c.t + 0.15 : c.t + c.d * 0.48;
+        const off = c.t + c.d - Math.min(p.glide * slide, c.d * 0.4), on = before === n ? c.t + 0.15 : c.t + c.d * 0.48;
         if (off - on > 0.2) shakes.push([on, off]);
       } else if (!next) shakes.push([c.t + c.d * (v === p.lead ? 0.3 : 0.52), p.length]);
-      if (round && i === last) { // round the corner
-        const m = cs[0].notes[v];
-        if (m === null) spans.at(-1)[1] = t; else if (m !== n) moves.push({ t, g: Math.min(p.glide, c.d * 0.4), from: n, n: m }); else if (cs[0].again?.[v] || p.replay) spans.at(-1)[1] = t - gap(c);
-      }
     });
     const joined = shakes.reduce((out, [on, off]) => { const prev = out.at(-1); if (prev && on - prev[1] < 0.2) prev[1] = off; else out.push([on, off]); return out; }, []);
-    return { start: cs.find(c => c.notes[v] !== null)?.notes[v] ?? 60, on: spans[0]?.[0] ?? 0, spans, moves, shakes: joined };
+    return { start: cs.find(c => c.notes[v] !== null)?.notes[v] ?? 60, on: spans[0]?.[0] ?? 0, spans, moves, hits, notes, shakes: joined };
   });
   return p;
 }
@@ -537,12 +566,13 @@ function voiceAt(piece, v, t) {
   for (const [on, off] of voice.shakes) if (tt > on) depth = tt < off ? 1 - Math.exp(-(tt - on) / VIB_IN) : Math.exp(-(tt - off) / VIB_OUT);
   o.vib = depth * Math.sin(2 * Math.PI * piece.vib[0] * t) * piece.vib[1] / 100;
   let gate = 0;
-  if (t >= 0 && (piece.round || t < L)) for (const [on, off] of voice.spans) { if (tt < on) break; gate = tt < off ? 1 : Math.max(0, 1 - (tt - off) / 0.08); if (tt - on < o.age) o.age = tt - on; }
+  if (t >= 0 && t < L * piece.passes) for (const [on, off] of voice.spans) { if (tt < on) break; gate = tt < off ? 1 : Math.max(0, 1 - (tt - off) / 0.08); if (tt - on < o.age) o.age = tt - on; }
+  for (const h of voice.hits) if (tt >= h && tt - h < o.age) o.age = tt - h;
   o.gate = tt > piece.end ? gate * Math.max(0, 1 - (tt - piece.end) / TAIL) : gate;
   return o;
 }
 function chordAt(piece, t) {
-  if (!piece.round && t >= piece.length) return piece.chords.length - 1;
+  if (t >= piece.length * piece.passes) return piece.chords.length - 1;
   const tt = ((t % piece.length) + piece.length) % piece.length;
   let i = piece.chords.length - 1;
   while (i > 0 && piece.chords[i].t > tt) i--;
@@ -568,7 +598,11 @@ class Engine {
     const comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -10; comp.ratio.value = 4; comp.knee.value = 14; comp.attack.value = 0.02; comp.release.value = 0.35;
     this.volume = ctx.createGain();
-    mix.connect(rumble).connect(air).connect(comp).connect(this.volume).connect(this.gate = ctx.createGain()).connect(ctx.destination); // gate: closed while the app is in the background
+    // The very loudest moments are rounded off instead of crackling. Anything below 0.8 passes through untouched.
+    const half = ctx.createGain(), top = ctx.createWaveShaper(), curve = new Float32Array(4097); half.gain.value = 0.5;
+    for (let i = 0; i <= 4096; i++) { const x = (i / 2048 - 1) * 2, a = Math.abs(x); curve[i] = Math.sign(x) * (a < 0.8 ? a : 0.8 + 0.19 * Math.tanh((a - 0.8) / 0.19)); }
+    top.curve = curve;
+    mix.connect(rumble).connect(air).connect(comp).connect(this.volume).connect(half).connect(top).connect(this.gate = ctx.createGain()).connect(ctx.destination); // gate: closed while the app is in the background
     this.pipe = this.makePipe();
   }
   // A large stone room: noise whose highs die away faster than its lows.
@@ -599,20 +633,52 @@ class Engine {
     for (const n in DRAWBARS) { const ph = n * 2.4; re[n] = DRAWBARS[n] / total * Math.cos(ph); im[n] = DRAWBARS[n] / total * Math.sin(ph); }
     return this.ctx.createPeriodicWave(re, im, { disableNormalization: true });
   }
-  play(piece, t0 = this.ctx.currentTime + 0.08) { if (piece.round !== looping) arrange(piece); return new Session(this, piece, t0); }
+  play(piece, t0 = this.ctx.currentTime + 0.08, round = 0) { return new Session(this, piece, t0, round); }
+  // Recordings are fetched and unpacked when first needed. The last few stay in memory.
+  banks = new Map();
+  ready(sound) { return !ZONES[sound] || !!this.banks.get(sound)?.buffer; }
+  load(sound) {
+    if (!ZONES[sound]) return Promise.resolve();
+    let bank = this.banks.get(sound);
+    if (bank) { this.banks.delete(sound); this.banks.set(sound, bank); return bank.coming; }
+    bank = {}; this.banks.set(sound, bank);
+    bank.coming = fetch(ZONES[sound].file).then(res => { if (!res.ok) throw new Error(res.status); return res.arrayBuffer(); }).then(data => new Promise((yes, no) => this.ctx.decodeAudioData(data, yes, no))).then(buffer => {
+      // Browsers disagree by a few hundredths on where an mp3 begins, so each file opens with a click at 0.1 s to measure from.
+      const d = buffer.getChannelData(0), n = Math.floor(buffer.sampleRate * 0.19); let top = 0; for (let i = 0; i < n; i++) if (Math.abs(d[i]) > Math.abs(d[top])) top = i;
+      bank.shift = top / buffer.sampleRate - 0.1; bank.zones = ZONES[sound].zones; bank.buffer = buffer;
+      for (const [k, b] of this.banks) { if (this.banks.size <= 5) break; if (k !== sound && k !== 'drum' && b.buffer) this.banks.delete(k); }
+    }).catch(e => { this.banks.delete(sound); throw e; });
+    return bank.coming;
+  }
+  prepare(piece) { return Promise.all([this.load(piece.sound), piece.drama > 0 ? this.load('drum').catch(() => {}) : 0]); }
+  prepared(piece) { return this.ready(piece.sound) && (!piece.drama || this.ready('drum')); }
+  // One recorded note, ready to start: the nearest recording, sped up or slowed to pitch.
+  sample(sound, n) {
+    const bank = this.banks.get(sound), z = bank.zones.reduce((best, q) => Math.abs(q[0] - n) < Math.abs(best[0] - n) ? q : best), src = this.ctx.createBufferSource(), rate = 2 ** ((n - z[0]) / 12), at = z[1] + bank.shift;
+    src.buffer = bank.buffer; src.playbackRate.value = rate;
+    if (z[3]) { src.loop = true; src.loopStart = at + z[2]; src.loopEnd = at + z[3]; }
+    return { src, rate, gain: z[5], begin: (time, skip) => z[3] ? src.start(time, at + Math.min(skip * rate, z[2])) : src.start(time, at + Math.min(skip * rate, z[4]), Math.max(0, z[4] - skip * rate)) };
+  }
 }
 
 const hz = m => 440 * 2 ** ((m - 69) / 12);
 
 class Session {
-  constructor(engine, piece, t0) {
-    const ctx = engine.ctx;
-    Object.assign(this, { engine, ctx, piece, t0, sources: [], loops: 0 });
+  constructor(engine, piece, t0, round) {
+    const ctx = engine.ctx; this.sound = engine.ready(piece.sound) && ZONES[piece.sound] ? piece.sound : 'organ'; this.inst = INSTRUMENTS[this.sound];
+    Object.assign(this, { engine, ctx, piece, t0, sources: [], loops: round }); piece.passes = looping ? Infinity : round + 1;
     const gain = value => { const g = ctx.createGain(); g.gain.value = value; return g; };
     const filter = (type, f, q, db = 0) => { const b = ctx.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; b.gain.value = db; return b; };
     this.out = gain(piece.gain); this.toDry = gain(1 - piece.wet * 0.55); this.toWet = gain(piece.wet * 0.85);
-    this.out.connect(this.toDry).connect(engine.dry);
-    this.out.connect(this.toWet).connect(engine.wet);
+    const D = this.drama = piece.drama || 0, swell = this.swell = gain(1 + 0.3 * D); this.gain = gain;
+    this.toDry.gain.value *= 1 - 0.25 * D; this.toWet.gain.value *= 1 + 1.6 * D;
+    this.out.connect(swell).connect(this.toDry).connect(engine.dry); swell.connect(this.toWet).connect(engine.wet);
+    if (D) this.addDrama(D, gain, filter);
+    if (this.sound !== 'organ') {
+      const lfo = this.lfo = ctx.createOscillator(); lfo.frequency.value = piece.vib[0]; lfo.start(Math.max(t0, 0)); this.sources.push(lfo);
+      this.seats = [0, -0.22, 0.22, 0.05].map(x => { const pan = ctx.createStereoPanner(); pan.pan.value = x; pan.connect(gain(this.inst.level)).connect(this.out); return pan; });
+      return;
+    }
     // a little warmth off the top, as if the pipes were at the far end of the room
     const room = filter('lowpass', 3600, 0.3);
     room.connect(filter('peaking', 240, 0.8, 1.5)).connect(gain(0.37)).connect(this.out);
@@ -630,39 +696,64 @@ class Session {
       return { pitch: pitch.offset, shake: shake.gain, env: env.gain };
     });
   }
-  // Queue whole passes through the piece until absolute time T is covered. Without looping there is just one.
-  scheduleTo(T) { while ((!this.loops || this.piece.round) && this.t0 + this.loops * this.piece.length < T) this.pass(this.loops++); }
-  get over() { return !this.piece.round && this.ctx.currentTime > this.t0 + this.piece.length; }
-  // Looping was switched while this was sounding. Everything up to now stays as it was sung; the rest is queued afresh.
-  rearrange() {
-    clearTimeout(this.later);
-    const p = this.piece, now = this.ctx.currentTime, old = p.length, base = this.t0 + Math.max(0, Math.floor((now - this.t0) / old)) * old, tt = now - base;
-    if (p.round === looping || this.over) return;
-    if (p.round && tt > old - 0.5) { this.later = setTimeout(() => this.rearrange(), (old - tt) * 1000 + 40); return; } // already heading back to the top, so go round once more
-    const cuts = p.voices.map(voice => voice.moves.reduce((cut, m) => base + m.t - m.g < cut && base + m.t >= cut ? base + m.t + 0.002 : cut, now + 0.03)); // never break off a slide halfway
-    arrange(p);
-    this.t0 = p.round && tt > p.length - 0.1 ? now + 0.1 - p.length : base; this.loops = 0;
-    this.lines.forEach((line, v) => Object.values(line).forEach(param => param.cancelScheduledValues(cuts[v])));
-    this.cuts = cuts; this.scheduleTo(now + 3);
+  // Drama, from 0 to 1: a far bigger hall, a swell into every chord, grit, a bass an octave below, and a drum on each change.
+  addDrama(D, gain, filter) {
+    const { ctx, engine, t0 } = this, grit = ctx.createWaveShaper(), curve = new Float32Array(1025); for (let i = 0; i < 1025; i++) curve[i] = Math.tanh((i / 512 - 1) * 5);
+    grit.curve = curve; grit.oversample = '2x';
+    this.swell.connect(filter('lowpass', 1100, 0.5)).connect(gain(1.2)).connect(grit).connect(filter('lowpass', 2600, 0.5)).connect(gain(0.12 * D)).connect(this.toDry); grit.connect(gain(0.05 * D)).connect(this.toWet);
+    const deep = ctx.createOscillator(), growl = ctx.createOscillator(), env = gain(0), level = gain(D); growl.type = 'sawtooth';
+    deep.connect(gain(0.34)).connect(env); growl.connect(filter('lowpass', 210, 0.9)).connect(gain(0.3)).connect(env); env.connect(level).connect(this.out);
+    [deep, growl].forEach(o => { o.start(Math.max(0, t0)); this.sources.push(o); });
+    this.deep = { env: env.gain, tones: [deep.frequency, growl.frequency] };
   }
+  passDrama(b) {
+    const { piece, deep, drama: D, ctx, engine } = this, soft = this.inst.struck ? 0.5 : 1, at = time => Math.max(0, b + time), now = ctx.currentTime;
+    const groups = piece.chords.filter((c, i) => !i || !c.same);
+    groups.forEach((c, i) => {
+      const until = groups[i + 1]?.t ?? piece.end, long = until - c.t;
+      this.swell.gain.setTargetAtTime((1 - 0.45 * D * soft) * (1 + 0.3 * D), at(c.t), 0.1); this.swell.gain.setTargetAtTime((1 + 0.5 * D * soft) * (1 + 0.3 * D), at(c.t + Math.min(0.5, long * 0.25)), long * 0.38);
+      if (engine.ready('drum') && b + c.t >= now - 0.02 && D > 0.2) { const { src, gain, begin } = engine.sample('drum', 36), hit = this.gain(gain * 2.4 * (D - 0.1)); src.connect(hit); hit.connect(this.toDry); hit.connect(this.toWet); begin(at(c.t), 0); this.sources.push(src); src.addEventListener('ended', () => hit.disconnect()); }
+    });
+    piece.chords.forEach(c => { const low = Math.min(...c.notes.filter(n => n !== null)); if (low === Infinity) return deep.env.setTargetAtTime(0, at(c.t), 0.1); const f = hz(low >= 40 ? low - 12 : low); deep.tones.forEach(t => t.setTargetAtTime(f, at(c.t), 0.05)); deep.env.setTargetAtTime(1, at(c.t), 0.12); });
+    deep.env.setTargetAtTime(0, at(piece.end), TAIL * 0.35);
+  }
+  // Queue whole passes through the piece until absolute time T is covered. Repeats are queued late, so looping can still be switched off.
+  scheduleTo(T) { while (this.loops < this.piece.passes && this.t0 + this.loops * this.piece.length < T - (this.loops ? 1.8 : 0)) this.pass(this.loops++); }
+  setPasses() { this.piece.passes = looping ? Infinity : Math.max(1, this.loops); }
+  get over() { return this.ctx.currentTime > this.t0 + this.piece.length * this.piece.passes; }
   pass(k) {
     const { piece } = this, b = this.t0 + k * piece.length, STEPS = 14;
+    if (this.deep) this.passDrama(b);
+    if (this.sound !== 'organ') return piece.voices.forEach((voice, v) => voice.notes.forEach(note => this.sing(voice, v, note, b)));
     piece.voices.forEach((voice, v) => {
-      const { pitch, shake, env } = this.lines[v], cents = n => (n - voice.start) * 100, cut = this.cuts?.[v] ?? -Infinity;
-      const aim = (param, to, time, ease) => { if (time >= cut) param.setTargetAtTime(to, time, ease); };
-      if (b >= cut) pitch.setValueAtTime(0, b);
+      const { pitch, shake, env } = this.lines[v], cents = n => (n - voice.start) * 100;
+      pitch.setValueAtTime(0, b);
       voice.moves.forEach(m => {
-        if (b + m.t - m.g < cut) return;
         pitch.setValueAtTime(cents(m.from), b + m.t - m.g);
         for (let i = 1; i <= STEPS; i++) pitch.linearRampToValueAtTime(cents(m.from + (m.n - m.from) * ease(i / STEPS)), b + m.t - m.g + m.g * i / STEPS);
       });
-      voice.shakes.forEach(([on, off]) => { aim(shake, 1, b + on, VIB_IN); aim(shake, 0, b + off, VIB_OUT); });
-      voice.spans.forEach(([on, off]) => { aim(env, 1, b + on, 0.03); if (off < piece.end) aim(env, 0, b + off, 0.022); });
-      if (!piece.round) env.setTargetAtTime(0, Math.max(b + piece.end, cut), TAIL * 0.3);
+      voice.shakes.forEach(([on, off]) => { shake.setTargetAtTime(1, b + on, VIB_IN); shake.setTargetAtTime(0, b + off, VIB_OUT); });
+      // a held note played again swells up through itself and settles; it never stops
+      const loud = [...voice.spans.flatMap(([on, off]) => [[on, 1, 0.03], ...(off < piece.end ? [[off, 0, 0.022]] : [])]), ...voice.hits.flatMap(h => [[h - 0.02, 1.9, 0.03], [h + 0.07, 1, 0.24]]), [piece.end, 0, TAIL * 0.3]];
+      loud.sort((x, y) => x[0] - y[0]).forEach(([time, to, tau]) => env.setTargetAtTime(to, Math.max(0, b + time), tau));
     });
   }
+  // One note of a recorded instrument. The next note starts while this one is still letting go, so nothing is ever cut.
+  sing(voice, v, note, b) {
+    const { ctx, inst, piece } = this, now = ctx.currentTime, final = note.e === Infinity, end = b + (final ? (inst.struck ? piece.length : piece.end) : note.e), let_go = final ? (inst.struck ? 0.5 : TAIL * 0.3) : inst.struck ? inst.ring : inst.release;
+    if (end <= now) return;
+    const due = Math.max(0, b + note.t - (inst.early || 0)), time = Math.max(now, due), late = time - due, { src, rate, gain, begin } = this.engine.sample(this.sound, note.n), env = ctx.createGain(), full = gain * [1, 0.92, 0.92, 1][v];
+    const swell = late > 0.02 ? 0.05 : inst.struck ? 0 : note.hit ? Math.min(0.06, inst.attack) : inst.attack, peak = note.hit && !inst.struck && late <= 0.02 ? 1.75 : 1; // a replayed note leans in, then settles
+    if (swell) { env.gain.setValueAtTime(0, time); env.gain.linearRampToValueAtTime(full * peak, time + swell); if (peak > 1) env.gain.setTargetAtTime(full, time + swell + 0.05, 0.22); } else env.gain.setValueAtTime(full, time);
+    if (note.to !== undefined && note.g > 0.04) for (let i = 0; i <= 14; i++) { const x = end - note.g + note.g * i / 14, y = rate * 2 ** ((note.to - note.n) * ease(i / 14) / 12); if (x > time) i ? src.playbackRate.linearRampToValueAtTime(y, x) : src.playbackRate.setValueAtTime(y, x); }
+    env.gain.setTargetAtTime(0, Math.max(end - (inst.struck || final ? 0 : 0.02), time + swell), let_go * (note.over && !inst.struck ? 1.6 : 1));
+    const mine = inst.struck ? [] : voice.shakes.filter(([on, off]) => on < (final ? piece.length : note.e) && off > note.t);
+    if (mine.length) { const g = ctx.createGain(); g.gain.value = 0; const depth = rate * (2 ** (piece.vib[1] * inst.shake / 1200) - 1); this.lfo.connect(g).connect(src.playbackRate); mine.forEach(([on, off]) => { g.gain.setTargetAtTime(depth, Math.max(time, b + on), VIB_IN); g.gain.setTargetAtTime(0, Math.max(time, b + off), VIB_OUT); }); src.addEventListener('ended', () => { try { this.lfo.disconnect(g); } catch {} }); }
+    src.connect(env).connect(this.seats[v]); begin(time, late); src.stop(end + let_go * 7);
+    this.sources.push(src); src.addEventListener('ended', () => { env.disconnect(); this.sources = this.sources.filter(q => q !== src); });
+  }
   stop(fade = 1.1) {
-    clearTimeout(this.later); const now = this.ctx.currentTime, g = this.out.gain;
+    const now = this.ctx.currentTime, g = this.out.gain;
     g.cancelScheduledValues(now); g.setValueAtTime(g.value, now); g.setTargetAtTime(0, now, fade / 4);
     this.sources.forEach(s => s.stop(now + fade * 1.6));
     setTimeout(() => { this.toDry.disconnect(); this.toWet.disconnect(); }, fade * 2000 + 500);
@@ -951,7 +1042,7 @@ const nameTags = [...document.querySelectorAll('#names span')], comingTags = [..
 // ---------- Playing ----------
 let editing = false, engine = null, live = null, clock = 0, lastChord = -1;
 const visuals = [];   // what the sky is drawing: the playing piece, plus any that are fading out
-const ghost = { piece: arrange({ ...PIECES[0] }, true), now: 12, alpha: 1, level: 0.6 }; // a silent one, so the stage is never empty
+const ghost = { piece: arrange({ ...PIECES[0], passes: Infinity }), now: 12, alpha: 1, level: 0.6 }; // a silent one, so the stage is never empty
 const HINT = $('#how').textContent;
 function wake() {
   if (!engine) {
@@ -961,37 +1052,84 @@ function wake() {
   }
   return engine;
 }
+// Someone's own choice of sound for a built-in track, remembered on this device.
+let picks = {}; try { picks = JSON.parse(store.get('sounds')) || {}; } catch {}
+PIECES.forEach(p => { const pick = picks[p.id]; if (pick && INSTRUMENTS[pick[0]]) { p.sound = pick[0]; p.drama = pick[1]; arrange(p); } });
+
+let recent = PIECES[0], pending = null; // recent: what the player's buttons act on. pending: waiting for its sound to load
+const showDeck = () => { const on = !!(live || pending); $('#deckplay').setAttribute('aria-pressed', on); $('#deckplay').setAttribute('aria-label', (on ? 'Stop ' : 'Play ') + recent.mood); $('#sound span').textContent = instrumentOf(recent).name; $('#sound').classList.toggle('wait', !!pending); };
 function play(piece) {
   wake().ctx.resume();
-  const again = live && live.piece === piece;
+  const again = (live?.piece || pending) === piece;
   halt(again ? 1.4 : 1.0);
   if (again) return;
+  recent = pending = piece; $('#play-' + piece.id).setAttribute('aria-pressed', 'true'); showDeck();
+  whenReady(piece, () => { if (pending === piece) { pending = null; begin(piece); } });
+}
+function whenReady(piece, go) { if (engine.prepared(piece)) go(); else engine.prepare(piece).then(go, () => { tell(instrumentOf(piece).name + ' didn’t load. Playing the organ.'); go(); }); }
+function tell(text) { document.querySelector('.tell')?.remove(); const d = document.createElement('div'); d.className = 'tell'; d.setAttribute('role', 'status'); d.textContent = text; document.body.append(d); setTimeout(() => d.remove(), 3200); }
+function begin(piece) {
   const session = engine.play(piece, engine.ctx.currentTime + 0.12);
   session.scheduleTo(engine.ctx.currentTime + 3);
   live = { piece, session, now: -0.12, alpha: 1, level: 1, playing: true };
   visuals.push(live); clock = engine.ctx.currentTime; lastChord = -1;
-  $('#play-' + piece.id).setAttribute('aria-pressed', 'true');
- 
-  $('#title').textContent = piece.mood; $('#how').textContent = piece.about;
+  $('#title').textContent = piece.mood; $('#how').textContent = piece.about; showDeck();
   if (piece.ownSky) setSky(piece.sky); else setSky(skyChoice);
 }
 function halt(fade) {
+  if (pending) { $('#play-' + pending.id)?.setAttribute('aria-pressed', 'false'); pending = null; showDeck(); }
   if (!live) return;
   live.session.stop(fade); live.playing = false;
   $('#play-' + live.piece.id)?.setAttribute('aria-pressed', 'false');
-  live = null; setSky(skyChoice);
+  live = null; setSky(skyChoice); showDeck();
   $('#title').textContent = 'Glass chords'; $('#how').textContent = HINT; $('#chord').textContent = '';
 }
+// A new sound takes over mid-song, from the same spot.
+function swap() {
+  const was = live; whenReady(was.piece, () => {
+    if (live !== was) return;
+    const old = was.session, now = engine.ctx.currentTime, fresh = engine.play(was.piece, old.t0, Math.max(0, Math.floor((now - old.t0) / was.piece.length))), g = fresh.out.gain;
+    g.setValueAtTime(0, now); g.linearRampToValueAtTime(was.piece.gain, now + 0.12); fresh.scheduleTo(now + 3); old.stop(0.25); was.session = fresh;
+  });
+}
+let keepOwn = null; // the editor module saves changes to someone's own track
+function setSound(piece, sound, drama) {
+  piece.sound = sound; piece.drama = drama; arrange(piece);
+  if (piece.own) keepOwn?.(piece.id, sound, drama); else { picks[piece.id] = [sound, drama]; store.set('sounds', JSON.stringify(picks)); }
+  showDeck(); if (live?.piece === piece) swap(); else if (pending !== piece) play(piece);
+}
+$('#deckplay').addEventListener('click', () => play(recent));
+$('#restart').addEventListener('click', () => { halt(0.3); play(recent); });
+
+// ---------- The sound picker, shared with the editor ----------
+const sounds = $('#sounds'); let picking = null;
+$('#soundlist').innerHTML = Object.entries(INSTRUMENTS).map(([id, k]) => `<button type="button" data-sound="${id}" aria-pressed="false">${k.name}</button>`).join('');
+const markSound = () => sounds.querySelectorAll('[data-sound]').forEach(b => b.setAttribute('aria-pressed', b.dataset.sound === picking.sound));
+function openSounds(anchor, name, sound, drama, choose) {
+  if (!sounds.hidden && picking?.anchor === anchor) return closeSounds();
+  picking = { anchor, sound, drama, choose }; $('#soundtitle').textContent = 'Sound for ' + name; $('#drama').value = Math.round(drama * 100); fillDrama(); markSound(); sounds.hidden = false; anchor.setAttribute('aria-expanded', 'true');
+  const r = anchor.getBoundingClientRect(), h = sounds.offsetHeight, w = sounds.offsetWidth, under = r.bottom + 8 + h < innerHeight - 10;
+  sounds.style.left = clamp(r.right - w, 12, innerWidth - w - 12) + 'px'; sounds.style.top = (under ? r.bottom + 8 : Math.max(12, r.top - h - 8)) + 'px';
+}
+function closeSounds(focus) { if (sounds.hidden) return; sounds.hidden = true; picking.anchor.setAttribute('aria-expanded', 'false'); if (focus) picking.anchor.focus(); }
+const fillDrama = () => $('#drama').style.setProperty('--v', $('#drama').value + '%');
+$('#soundlist').addEventListener('click', e => { const b = e.target.closest('[data-sound]'); if (!b) return; picking.sound = b.dataset.sound; markSound(); picking.choose(picking.sound, picking.drama); });
+$('#drama').addEventListener('input', fillDrama); $('#drama').addEventListener('change', () => { picking.drama = $('#drama').value / 100; picking.choose(picking.sound, picking.drama); });
+document.addEventListener('pointerdown', e => { if (!sounds.hidden && !sounds.contains(e.target) && !picking.anchor.contains(e.target)) closeSounds(); });
+sounds.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape') closeSounds(true); }); addEventListener('resize', () => closeSounds());
+$('#sound').addEventListener('click', () => { const p = recent; openSounds($('#sound'), p.mood, p.sound || 'organ', p.drama || 0, (sound, drama) => setSound(p, sound, drama)); });
+// Once the app has settled, quietly fetch the recordings so every sound works offline.
+if (navigator.serviceWorker && location.protocol === 'https:') setTimeout(async () => { for (const z of Object.values(ZONES)) try { await fetch(z.file); } catch { break; } }, 6000);
 setInterval(() => { if (!live) return; if (live.session.over) halt(1.4); else live.session.scheduleTo(engine.ctx.currentTime + 3); }, 250);
 // Looping is one setting for the whole app, with a button on the main page and one in the editor.
 let onLoop = null;
 function setLoop(on) {
   looping = on; store.set('loop', on ? 1 : '');
-  PIECES.forEach(p => { if (p !== live?.piece) arrange(p); }); live?.session.rearrange(); onLoop?.();
+  live?.session.setPasses(); onLoop?.();
   document.querySelectorAll('.loop').forEach(b => { b.setAttribute('aria-pressed', on); b.title = on ? 'Loop is on' : 'Loop is off'; });
 }
 document.querySelectorAll('.loop').forEach(b => b.addEventListener('click', () => { setLoop(!looping); miniDirty = true; }));
-setLoop(!!store.get('loop'));
+setLoop(!!store.get('loop')); showDeck();
 addEventListener('keydown', e => { if (e.key === 'Escape') halt(1.4); });
 
 // When an installed iPhone app is left, iOS cuts Web Audio off mid-sound and holds the last scrap as a buzz,
@@ -1071,7 +1209,7 @@ function follow() {
   const to = clamp(page.scrollTop, 0, Math.max(0, page.scrollHeight - page.clientHeight));
   if (to !== scrolled) { scrolled = to; list.style.transform = `translate3d(0,${-to}px,0)`; }
 }
-page.addEventListener('scroll', follow, { passive: true });
+page.addEventListener('scroll', follow, { passive: true }); page.addEventListener('scroll', () => closeSounds(), { passive: true });
 let W = 1, H = 1, clipTop = -999, miniDirty = true; // clipTop: where glass fades out under a phone's clock
 const stage = panes.find(p => p.stage);
 // iOS can move things after launch (the status bar area, the screen height) without a resize event,
@@ -1117,13 +1255,13 @@ panes.forEach(wire);
 
 // ---------- What the editor needs from here ----------
 globalThis.GlassApp = {
-  engine: wake, halt, set onLoop(fn) { onLoop = fn; },
+  engine: wake, halt, openSounds, closeSounds, whenReady, set keepOwn(fn) { keepOwn = fn; }, set onLoop(fn) { onLoop = fn; },
   setEditing(on, glass = []) { editing = on; desk = glass.map(el => Object.assign(paneFor(el), { calm: +el.dataset.pane, sx: 1, sy: 1 })); page.style.visibility = on ? 'hidden' : ''; if (!on) { miniDirty = true; layout(); } },
   // Adds a track, or changes one that is already here without moving its tile.
   setPiece(piece) {
-    piece.rgb = piece.colors.map(rgb); const was = PIECES.find(p => p.id === piece.id);
+    piece.rgb = piece.colors.map(rgb); piece.sound ||= 'organ'; const was = PIECES.find(p => p.id === piece.id);
     if (was) {
-      if (live?.piece === was) halt(0.4);
+      if (live?.piece === was || pending === was) halt(0.4);
       Object.keys(was).forEach(k => delete was[k]); Object.assign(was, piece);
       const li = $('#play-' + piece.id).closest('li'); li.querySelector('b').textContent = piece.mood; li.querySelector('small').textContent = piece.line; li.querySelector('.dots').setAttribute('aria-label', 'Options for ' + piece.mood);
     } else {
@@ -1136,7 +1274,7 @@ globalThis.GlassApp = {
   reveal(id) { const p = panes.find(q => q.piece?.id === id); page.scrollTo({ top: p.y - page.clientHeight / 2, behavior: calm.matches ? 'auto' : 'smooth' }); setTimeout(() => p.gleam = 0, 550); },
   removePiece(id) {
     const i = PIECES.findIndex(p => p.id === id && p.own); if (i < 0) return;
-    if (live?.piece.id === id) halt(0.4);
+    if ((live?.piece || pending)?.id === id) halt(0.4); if (recent.id === id) { recent = PIECES[0]; showDeck(); }
     PIECES.splice(i, 1); panes.splice(panes.findIndex(p => p.piece?.id === id), 1); $('#play-' + id).closest('li').remove(); $('#minename').hidden = !$('#mine').children.length;
     layout();
   }
@@ -1293,7 +1431,7 @@ const verts = new Float32Array(8 * 40000); let vn = 0;
 const put = (x, y, side, core, c, a) => { const i = vn * 8; verts[i] = x; verts[i + 1] = y; verts[i + 2] = side; verts[i + 3] = core; verts[i + 4] = c[0]; verts[i + 5] = c[1]; verts[i + 6] = c[2]; verts[i + 7] = a; vn++; };
 const pts = []; const addPoint = (x, y, s, ring, c, a) => pts.push(x, y, s, ring, c[0], c[1], c[2], a);
 let minis = [];
-const lastSound = p => p.round ? p.length : p.end + TAIL * 0.5;
+const lastSound = p => p.end + TAIL * 0.5;
 function buildMinis() {
   miniDirty = false; minis = []; vn = 0;
   const tiles = panes.filter(p => p.piece), tile = tiles[0], top = -tile.h / 2 + 22, room = Math.floor(verts.length / 8 / 4 / 2 / (tiles.length + 1)) - 2, text = Math.max(...[...document.querySelectorAll('.tiles span')].map(s => s.offsetHeight + parseFloat(getComputedStyle(s).bottom))), h = Math.max(24, tile.h - text - 34), M = Math.min(150, room);
@@ -1363,7 +1501,7 @@ function chordLines(vis) {
   const { piece, now, speed, headX } = vis, out = [], L = piece.length, left = stage.x - stage.w / 2, right = left + stage.w;
   for (let loop = Math.max(0, Math.floor((now - (headX - left) / speed) / L)); ; loop++) {
     for (const c of piece.chords) { const x = headX + (loop * L + c.t - now) * speed; if (x > right) return out; if (x > left && !c.same) out.push({ x, name: c.name }); }
-    if (!piece.round || loop > now / L + 4) return out;
+    if (loop + 1 >= piece.passes || loop > now / L + 4) return out;
   }
 }
 
@@ -1448,7 +1586,7 @@ function draw(dt) {
   const dots = [];
   panes.forEach(p => {
     const m = p.piece && minis.find(x => x.piece === p.piece); if (!m) return;
-    const on = live?.piece === p.piece && live.now > 0, head = on ? Math.min(1, (p.piece.round ? live.now % p.piece.length : live.now) / lastSound(p.piece)) : -1;
+    const on = live?.piece === p.piece && live.now > 0, head = on ? Math.min(1, (p.piece.passes > 1 ? live.now % p.piece.length : live.now) / lastSound(p.piece)) : -1;
     gl.uniform2f(u.U, p.x + p.dx, p.top + p.dy); gl.uniform2f(u.K, p.sx, p.sy); gl.uniform1f(u.head, head); gl.uniform1f(u.bright, 1 + 0.35 * p.hover);
     drawStrips(u, m.strips);
     if (on && p.top - p.h / 2 > clipTop) for (let v = 0; v < N; v++) { const o = voiceAt(p.piece, v, live.now); if (o.gate > 0.05) dots.push(p.x + p.dx + (-m.w / 2 + head * m.w) * p.sx, p.top + p.dy + (m.top + m.h * (1 - (o.n + o.vib * 2 - p.piece.low) / (p.piece.high - p.piece.low))) * p.sy, 20, 0, ...p.piece.rgb[v], 1); }
@@ -1519,15 +1657,15 @@ const copy = x => JSON.parse(JSON.stringify(x));
 
 // A saved track, turned into something the player understands.
 function toPiece(t) {
-  return prepare({ id: t.id, mood: t.name, line: 'Made by you', about: 'Your own track, saved on this device', own: true, sky: t.sky || 'nebula', ownSky: t.sky === 'desert', beat: 60 / t.bpm, glide: t.glide ?? 0.4, vib: t.vib || [5.5, 28], lead: 2, replay: !!t.replay, wet: t.wet ?? 0.34, gain: t.gain ?? 1, colors: COLORS, steps: t.steps });
+  return prepare({ id: t.id, mood: t.name, line: 'Made by you', about: 'Your own track, saved on this device', own: true, sky: t.sky || 'nebula', ownSky: t.sky === 'desert', beat: 60 / t.bpm, glide: t.glide ?? 0.4, vib: t.vib || [5.5, 28], lead: 2, sound: INSTRUMENTS[t.sound] ? t.sound : 'organ', drama: t.drama || 0, replay: !!t.replay, wet: t.wet ?? 0.34, gain: t.gain ?? 1, colors: COLORS, steps: t.steps });
 }
 const BUILTIN = new Set(PIECES.map(p => p.id)); // prebuilt tracks can be duplicated, never edited or deleted
 const newId = () => 'my-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
-const fromPiece = p => ({ id: p.id, name: p.mood, bpm: 60 / p.beat, ...(p.replay ? { replay: true } : {}), sky: p.sky, glide: p.glide, vib: p.vib, wet: p.wet, gain: p.gain, steps: p.chords.map(c => ({ d: +(c.d / p.beat).toFixed(3), n: [...c.notes], ...(c.again ? { again: [...c.again] } : {}) })) });
+const fromPiece = p => ({ id: p.id, name: p.mood, bpm: 60 / p.beat, ...(p.replay ? { replay: true } : {}), sound: p.sound || 'organ', drama: p.drama || 0, sky: p.sky, glide: p.glide, vib: p.vib, wet: p.wet, gain: p.gain, steps: p.chords.map(c => ({ d: +(c.d / p.beat).toFixed(3), n: [...c.notes], ...(c.again ? { again: [...c.again] } : {}) })) });
 const trackOf = id => copy(tracks.find(t => t.id === id) || fromPiece(PIECES.find(p => p.id === id)));
 const valid = t => t && t.id && Array.isArray(t.steps) && t.steps.length && t.steps.every(s => s.d > 0 && Array.isArray(s.n) && s.n.length === 4);
 // What a track sounds like and is called, for telling whether anything really changed.
-const mark = t => JSON.stringify([t.name, +t.bpm.toFixed(3), !!t.replay, t.steps.map(s => [+s.d.toFixed(3), s.n, s.again?.some(Boolean) ? s.again : 0])]);
+const mark = t => JSON.stringify([t.name, +t.bpm.toFixed(3), !!t.replay, t.sound || 'organ', t.drama || 0, t.steps.map(s => [+s.d.toFixed(3), s.n, s.again?.some(Boolean) ? s.again : 0])]);
 tracks = tracks.filter(valid);
 // For a short while prebuilt tracks could be edited in place. Any such version is kept, as a track of your own.
 if (tracks.some(t => BUILTIN.has(t.id))) { tracks.forEach(t => { if (BUILTIN.has(t.id)) { t.id = newId(); t.name = ('My ' + t.name).slice(0, 24); } }); save(); }
@@ -1553,7 +1691,7 @@ function open(track, was = mark(track), isNew = false) {
 }
 const startNew = () => open({ id: newId(), name: 'My track', bpm: 66, steps: [1, 2, 3, 4].map(() => ({ d: 4, n: [50, 57, 65, 74] })) }, undefined, true);
 function close() {
-  stop(); held?.hush(); cancelAnimationFrame(raf); hand = null;
+  app.closeSounds(); stop(); held?.hush(); cancelAnimationFrame(raf); hand = null;
   try { localStorage.removeItem(DRAFT); } catch {}
   E.hidden = true; app.setEditing(false); draft = null;
 }
@@ -1613,14 +1751,14 @@ function lineOf(v) {
   let d = '';
   draft.steps.forEach((s, i) => {
     const n = s.n[v]; if (n === null) return;
-    const xa = X[i], xb = X[i + 1], w = xb - xa, y = yOf(n), prev = i ? draft.steps[i - 1].n[v] : null, next = draft.steps[i + 1], joins = prev !== null && !(prev === n && resung(i, v));
+    const xa = X[i], xb = X[i + 1], w = xb - xa, y = yOf(n), prev = i ? draft.steps[i - 1].n[v] : null, next = draft.steps[i + 1], joins = prev !== null;
     if (!joins) d += `M${f1(xa + 7)} ${f1(y)}`;
     const m = next ? next.n[v] : null, moves = m !== null && m !== n;
     if (moves) {
       const slide = Math.min(20, w * 0.36), from = prev === n ? xa + 24 : xa + Math.max(24, w * 0.48), to = xb - slide;
       if (to - from > 14) { d += `L${f1(from)} ${f1(y)}`; for (let x = from + 1.5; x <= to; x += 1.5) d += `L${f1(x)} ${f1(y + 2.8 * Math.min(1, (x - from) / 14, (to - x) / 6) * Math.sin((x - from) * 0.55))}`; }
       d += `L${f1(to)} ${f1(y)}C${f1(xb - slide * 0.45)} ${f1(y)} ${f1(xb - slide * 0.55)} ${f1(yOf(m))} ${f1(xb)} ${f1(yOf(m))}`;
-    } else d += `L${f1(m === null || resung(i + 1, v) ? xb - 7 : xb)} ${f1(y)}`;
+    } else d += `L${f1(m === null ? xb - 7 : xb)} ${f1(y)}`;
   });
   return d;
 }
@@ -1652,6 +1790,7 @@ function draw() {
       const on = i === at && v === who, y = f1(n === null ? hgt - FOOT - 18 : yOf(n));
       if (n === null) { if (on) out.push(`<circle cx="${cx}" cy="${y}" r="12" fill="none" stroke="${COLORS[v]}" stroke-width="2" stroke-dasharray="3 4.5"/>`); return; }
       if (on) out.push(`<circle cx="${cx}" cy="${y}" r="20" fill="${COLORS[v]}" fill-opacity=".28" stroke="#fff" stroke-width="2"/>`);
+      if (i && draft.steps[i - 1].n[v] === n && resung(i, v)) out.push(`<circle cx="${cx}" cy="${y}" r="18" fill="none" stroke="${COLORS[v]}" stroke-width="2" stroke-opacity=".75"/>`); // sung again
       out.push(`<circle class="dot" data-i="${i}" data-v="${v}" cx="${cx}" cy="${y}" r="14.5" fill="${COLORS[v]}"/><text x="${cx}" y="${f1(+y + 4.2)}" text-anchor="middle" font-size="${names[v].length > 1 ? 11 : 12.5}" font-weight="600" fill="#1a1030">${names[v]}<tspan font-size="${names[v].length > 1 ? 10 : 11}">${octave(n, names[v])}</tspan></text>`);
     });
   });
@@ -1671,7 +1810,7 @@ function labels() {
   $('#who').style.background = COLORS[who]; $('#whatnote').textContent = `${WHO[who]} ${n === null ? 'off' : (x => x + octave(n, x))(nameChord(step().n, tone).names[who])}`;
   $('#mute span').textContent = n === null ? 'Bring back' : 'Silence'; $('#up').disabled = n === null || n >= HIGH; $('#down').disabled = n === null || n <= LOW;
   $('#again').disabled = !same || !!draft.replay; $('#again').setAttribute('aria-pressed', !!(same && resung(at, who)));
-  $('#replay').setAttribute('aria-checked', !!draft.replay);
+  $('#voice span').textContent = INSTRUMENTS[draft.sound || 'organ'].name; $('#replay').setAttribute('aria-checked', !!draft.replay);
   const d = +step().d.toFixed(2); $('#beats b').textContent = d; $('#beats span').textContent = d === 1 ? 'beat' : 'beats';
   $('#shorter').disabled = step().d <= 0.5; $('#longer').disabled = step().d >= 16; $('#split').disabled = step().d < 1; $('#remove').disabled = draft.steps.length < 2; $('#undo').disabled = !undo.length;
 }
@@ -1691,30 +1830,49 @@ function read(i) {
 
 // ---------- Hearing the one note you are moving ----------
 class Solo {
-  constructor(engine) {
-    const ctx = this.ctx = engine.ctx, g = v => { const n = ctx.createGain(); n.gain.value = v; return n; }, lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3600;
-    this.out = g(0); this.o = ctx.createOscillator(); this.o.setPeriodicWave(engine.pipe); this.o.connect(lp).connect(g(0.42)).connect(this.out); this.out.connect(engine.dry); this.out.connect(g(0.2)).connect(engine.wet); this.o.start();
+  constructor(engine, sound) {
+    const ctx = this.ctx = engine.ctx, g = v => { const n = ctx.createGain(); n.gain.value = v; return n; }; Object.assign(this, { engine, sound, inst: INSTRUMENTS[sound] });
+    this.out = g(sound === 'organ' ? 0 : 0.9 * this.inst.level); this.out.connect(engine.dry); this.out.connect(g(0.2)).connect(engine.wet);
+    if (sound === 'organ') { const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3600; this.o = ctx.createOscillator(); this.o.setPeriodicWave(engine.pipe); this.o.connect(lp).connect(g(0.42)).connect(this.out); this.o.start(); }
   }
-  sing(n) { const now = this.ctx.currentTime; clearTimeout(this.timer); this.o.frequency.setTargetAtTime(hz(n - 12), now, 0.008); this.out.gain.setTargetAtTime(0.9, now, 0.015); this.timer = setTimeout(() => this.hush(), 650); }
-  hush() { clearTimeout(this.timer); this.out.gain.setTargetAtTime(0, this.ctx.currentTime, 0.1); }
+  sing(n) {
+    const now = this.ctx.currentTime; clearTimeout(this.timer);
+    if (this.o) { this.o.frequency.setTargetAtTime(hz(n - 12), now, 0.008); this.out.gain.setTargetAtTime(0.9, now, 0.015); }
+    else { this.hush(); const { src, gain, begin } = this.engine.sample(this.sound, n), env = this.ctx.createGain(); env.gain.setValueAtTime(gain, now); src.connect(env).connect(this.out); begin(now, this.inst.struck ? 0 : 0.05); this.note = { src, env }; src.addEventListener('ended', () => env.disconnect()); }
+    this.timer = setTimeout(() => this.hush(), this.inst.struck ? 2200 : 750);
+  }
+  hush() {
+    clearTimeout(this.timer); const now = this.ctx.currentTime;
+    if (this.o) return this.out.gain.setTargetAtTime(0, now, 0.1);
+    if (this.note) { this.note.env.gain.setTargetAtTime(0, now, 0.1); this.note.src.stop(now + 0.8); this.note = null; }
+  }
 }
-function solo() { const n = step().n[who]; if (session || n === null) return; app.engine().ctx.resume(); (held ||= new Solo(app.engine())).sing(n); }
+function solo() {
+  const n = step().n[who]; if (session || n === null) return; const engine = app.engine(); engine.ctx.resume();
+  const sound = draft.sound || 'organ'; if (!engine.ready(sound)) return void engine.load(sound).then(() => { if (draft?.sound === sound) solo(); }, () => {});
+  if (held?.sound !== sound) { held?.hush(); held = new Solo(engine, sound); } held.sing(n);
+}
 
 // ---------- Playing ----------
-function playhead() { const c = app.engine().ctx; const t = Math.max(0, c.currentTime - (c.outputLatency || c.baseLatency || 0) - session.t0); return sessionPiece.round ? t % sessionPiece.length : t; }
+function playhead() { const c = app.engine().ctx; const t = Math.max(0, c.currentTime - (c.outputLatency || c.baseLatency || 0) - session.t0); return sessionPiece.passes > 1 ? t % sessionPiece.length : t; }
+let wanted = 0; // the newest request to play; anything older that was still loading gives up
+const showPlaying = on => { $('#playdraft').setAttribute('aria-pressed', on); $('#playdraft').setAttribute('aria-label', on ? 'Pause' : 'Play from the bar'); };
 function start(from = 0) {
-  if (session) session.stop(0.1); else held?.hush();
-  sessionPiece = toPiece(draft); const ctx = app.engine().ctx; ctx.resume(); const now = ctx.currentTime; if (from >= beats() - 0.05) from = 0;
-  pos = from; session = app.engine().play(sessionPiece, now + 0.05 - from * 60 / draft.bpm); session.scheduleTo(now + 3);
-  const g = session.out.gain; g.setValueAtTime(0, now); g.linearRampToValueAtTime(sessionPiece.gain, now + 0.08);
-  $('#playdraft').setAttribute('aria-pressed', 'true'); $('#playdraft').setAttribute('aria-label', 'Pause');
+  const mine = ++wanted, piece = toPiece(draft); app.engine().ctx.resume(); if (from >= beats() - 0.05) from = 0; pos = from; showPlaying(true);
+  app.whenReady(piece, () => {
+    if (mine !== wanted || !draft) return;
+    if (session) session.stop(0.25); else held?.hush();
+    const now = app.engine().ctx.currentTime; sessionPiece = piece; session = app.engine().play(piece, now + 0.05 - from * 60 / draft.bpm); session.scheduleTo(now + 3);
+    const g = session.out.gain; g.setValueAtTime(0, now); g.linearRampToValueAtTime(piece.gain, now + 0.08);
+  });
 }
-function stop(fade = 0.4) { if (!session) return; session.stop(fade); session = null; $('#playdraft').setAttribute('aria-pressed', 'false'); $('#playdraft').setAttribute('aria-label', 'Play from the bar'); if (draft) read(at); }
+function stop(fade = 0.4) { wanted++; showPlaying(false); if (!session) return; session.stop(fade); session = null; if (draft) read(at); }
 setInterval(() => {
   if (!session) return; if (!session.over) return session.scheduleTo(app.engine().ctx.currentTime + 3);
   stop(1.4); if (hand) return; pos = 0; at = 0; draw(); camTo = 0; // the song is done: back to the top, ready to play again
 }, 250);
-app.onLoop = () => session?.rearrange();
+app.onLoop = () => session?.setPasses();
+app.keepOwn = (id, sound, drama) => { const t = tracks.find(q => q.id === id); if (t) { t.sound = sound; t.drama = drama; save(); } };
 // Runs every frame: the bar follows the music, and the roll follows the bar.
 let last = 0, lastRead = -1;
 function tick(ms) {
@@ -1790,17 +1948,18 @@ const length = by => change(() => { const d = step().d; step().d = clamp(by > 0 
 const act = {
   up: () => nudge(1), down: () => nudge(-1), shorter: () => length(-1), longer: () => length(1), undo: back, cancel, store,
   mute: () => { change(() => { const s = step(); if (s.n[who] !== null) s.n[who] = null; else s.n[who] = draft.steps[at - 1]?.n[who] ?? draft.steps.find(q => q.n[who] !== null)?.n[who] ?? [50, 57, 65, 74][who]; }); solo(); },
+  voice: () => app.openSounds($('#voice'), draft.name, draft.sound || 'organ', draft.drama || 0, (sound, drama) => { change(() => { draft.sound = sound; draft.drama = drama; }); solo(); }),
   replay: () => change(() => draft.replay = !draft.replay),
   again: () => change(() => { const s = step(); s.again ||= [false, false, false, false]; s.again[who] = !s.again[who]; }),
   split: () => change(() => { const s = step(), half = copy(s); s.d /= 2; half.d = s.d; delete half.again; draft.steps.splice(at + 1, 0, half); fresh = ++at; }),
   dupe: () => change(() => { const s = copy(step()); delete s.again; draft.steps.splice(at + 1, 0, s); fresh = ++at; }),
   remove: () => change(() => draft.steps.splice(at, 1)),
-  playdraft: () => { if (session) stop(); else { letGo = 0; start(pos); } },
+  playdraft: () => { if ($('#playdraft').getAttribute('aria-pressed') === 'true') stop(); else { letGo = 0; start(pos); } },
   rewind: () => { letGo = 0; if (session) start(0); else { pos = 0; at = 0; draw(); camTo = 0; } },
   copytext: async () => {
     const text = `${draft.name}, ${Math.round(draft.bpm)} beats a minute${draft.replay ? ', held notes replay every step' : ''} (beats, chord, pink, orange, yellow, white)\n` + draft.steps.map(s => { const c = nameChord(s.n, tone); return [+s.d.toFixed(2), c.name.replace(/ /g, ''), ...s.n.map((n, v) => n === null ? '-' : c.names[v] + octave(n, c.names[v]) + (s.again?.[v] ? '*' : ''))].join(' '); }).join('\n');
-    try { await navigator.clipboard.writeText(text); $('#copytext').textContent = 'Copied'; } catch { $('#copytext').textContent = 'Couldn’t copy'; }
-    setTimeout(() => $('#copytext').textContent = 'Copy text', 1600);
+    try { await navigator.clipboard.writeText(text); $('#copytext').classList.add('done'); $('#saved').textContent = 'Copied as text'; } catch { $('#saved').textContent = 'Couldn’t copy'; }
+    setTimeout(() => { $('#copytext').classList.remove('done'); if (draft) status(); }, 1600);
   },
 };
 // A tapped button lights up white, and stays lit just long enough to see from under a finger.

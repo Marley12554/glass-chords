@@ -26,7 +26,7 @@ const nameTags = [...document.querySelectorAll('#names span')], comingTags = [..
 // ---------- Playing ----------
 let editing = false, engine = null, live = null, clock = 0, lastChord = -1;
 const visuals = [];   // what the sky is drawing: the playing piece, plus any that are fading out
-const ghost = { piece: arrange({ ...PIECES[0] }, true), now: 12, alpha: 1, level: 0.6 }; // a silent one, so the stage is never empty
+const ghost = { piece: arrange({ ...PIECES[0], passes: Infinity }), now: 12, alpha: 1, level: 0.6 }; // a silent one, so the stage is never empty
 const HINT = $('#how').textContent;
 function wake() {
   if (!engine) {
@@ -36,37 +36,84 @@ function wake() {
   }
   return engine;
 }
+// Someone's own choice of sound for a built-in track, remembered on this device.
+let picks = {}; try { picks = JSON.parse(store.get('sounds')) || {}; } catch {}
+PIECES.forEach(p => { const pick = picks[p.id]; if (pick && INSTRUMENTS[pick[0]]) { p.sound = pick[0]; p.drama = pick[1]; arrange(p); } });
+
+let recent = PIECES[0], pending = null; // recent: what the player's buttons act on. pending: waiting for its sound to load
+const showDeck = () => { const on = !!(live || pending); $('#deckplay').setAttribute('aria-pressed', on); $('#deckplay').setAttribute('aria-label', (on ? 'Stop ' : 'Play ') + recent.mood); $('#sound span').textContent = instrumentOf(recent).name; $('#sound').classList.toggle('wait', !!pending); };
 function play(piece) {
   wake().ctx.resume();
-  const again = live && live.piece === piece;
+  const again = (live?.piece || pending) === piece;
   halt(again ? 1.4 : 1.0);
   if (again) return;
+  recent = pending = piece; $('#play-' + piece.id).setAttribute('aria-pressed', 'true'); showDeck();
+  whenReady(piece, () => { if (pending === piece) { pending = null; begin(piece); } });
+}
+function whenReady(piece, go) { if (engine.prepared(piece)) go(); else engine.prepare(piece).then(go, () => { tell(instrumentOf(piece).name + ' didn’t load. Playing the organ.'); go(); }); }
+function tell(text) { document.querySelector('.tell')?.remove(); const d = document.createElement('div'); d.className = 'tell'; d.setAttribute('role', 'status'); d.textContent = text; document.body.append(d); setTimeout(() => d.remove(), 3200); }
+function begin(piece) {
   const session = engine.play(piece, engine.ctx.currentTime + 0.12);
   session.scheduleTo(engine.ctx.currentTime + 3);
   live = { piece, session, now: -0.12, alpha: 1, level: 1, playing: true };
   visuals.push(live); clock = engine.ctx.currentTime; lastChord = -1;
-  $('#play-' + piece.id).setAttribute('aria-pressed', 'true');
- 
-  $('#title').textContent = piece.mood; $('#how').textContent = piece.about;
+  $('#title').textContent = piece.mood; $('#how').textContent = piece.about; showDeck();
   if (piece.ownSky) setSky(piece.sky); else setSky(skyChoice);
 }
 function halt(fade) {
+  if (pending) { $('#play-' + pending.id)?.setAttribute('aria-pressed', 'false'); pending = null; showDeck(); }
   if (!live) return;
   live.session.stop(fade); live.playing = false;
   $('#play-' + live.piece.id)?.setAttribute('aria-pressed', 'false');
-  live = null; setSky(skyChoice);
+  live = null; setSky(skyChoice); showDeck();
   $('#title').textContent = 'Glass chords'; $('#how').textContent = HINT; $('#chord').textContent = '';
 }
+// A new sound takes over mid-song, from the same spot.
+function swap() {
+  const was = live; whenReady(was.piece, () => {
+    if (live !== was) return;
+    const old = was.session, now = engine.ctx.currentTime, fresh = engine.play(was.piece, old.t0, Math.max(0, Math.floor((now - old.t0) / was.piece.length))), g = fresh.out.gain;
+    g.setValueAtTime(0, now); g.linearRampToValueAtTime(was.piece.gain, now + 0.12); fresh.scheduleTo(now + 3); old.stop(0.25); was.session = fresh;
+  });
+}
+let keepOwn = null; // the editor module saves changes to someone's own track
+function setSound(piece, sound, drama) {
+  piece.sound = sound; piece.drama = drama; arrange(piece);
+  if (piece.own) keepOwn?.(piece.id, sound, drama); else { picks[piece.id] = [sound, drama]; store.set('sounds', JSON.stringify(picks)); }
+  showDeck(); if (live?.piece === piece) swap(); else if (pending !== piece) play(piece);
+}
+$('#deckplay').addEventListener('click', () => play(recent));
+$('#restart').addEventListener('click', () => { halt(0.3); play(recent); });
+
+// ---------- The sound picker, shared with the editor ----------
+const sounds = $('#sounds'); let picking = null;
+$('#soundlist').innerHTML = Object.entries(INSTRUMENTS).map(([id, k]) => `<button type="button" data-sound="${id}" aria-pressed="false">${k.name}</button>`).join('');
+const markSound = () => sounds.querySelectorAll('[data-sound]').forEach(b => b.setAttribute('aria-pressed', b.dataset.sound === picking.sound));
+function openSounds(anchor, name, sound, drama, choose) {
+  if (!sounds.hidden && picking?.anchor === anchor) return closeSounds();
+  picking = { anchor, sound, drama, choose }; $('#soundtitle').textContent = 'Sound for ' + name; $('#drama').value = Math.round(drama * 100); fillDrama(); markSound(); sounds.hidden = false; anchor.setAttribute('aria-expanded', 'true');
+  const r = anchor.getBoundingClientRect(), h = sounds.offsetHeight, w = sounds.offsetWidth, under = r.bottom + 8 + h < innerHeight - 10;
+  sounds.style.left = clamp(r.right - w, 12, innerWidth - w - 12) + 'px'; sounds.style.top = (under ? r.bottom + 8 : Math.max(12, r.top - h - 8)) + 'px';
+}
+function closeSounds(focus) { if (sounds.hidden) return; sounds.hidden = true; picking.anchor.setAttribute('aria-expanded', 'false'); if (focus) picking.anchor.focus(); }
+const fillDrama = () => $('#drama').style.setProperty('--v', $('#drama').value + '%');
+$('#soundlist').addEventListener('click', e => { const b = e.target.closest('[data-sound]'); if (!b) return; picking.sound = b.dataset.sound; markSound(); picking.choose(picking.sound, picking.drama); });
+$('#drama').addEventListener('input', fillDrama); $('#drama').addEventListener('change', () => { picking.drama = $('#drama').value / 100; picking.choose(picking.sound, picking.drama); });
+document.addEventListener('pointerdown', e => { if (!sounds.hidden && !sounds.contains(e.target) && !picking.anchor.contains(e.target)) closeSounds(); });
+sounds.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape') closeSounds(true); }); addEventListener('resize', () => closeSounds());
+$('#sound').addEventListener('click', () => { const p = recent; openSounds($('#sound'), p.mood, p.sound || 'organ', p.drama || 0, (sound, drama) => setSound(p, sound, drama)); });
+// Once the app has settled, quietly fetch the recordings so every sound works offline.
+if (navigator.serviceWorker && location.protocol === 'https:') setTimeout(async () => { for (const z of Object.values(ZONES)) try { await fetch(z.file); } catch { break; } }, 6000);
 setInterval(() => { if (!live) return; if (live.session.over) halt(1.4); else live.session.scheduleTo(engine.ctx.currentTime + 3); }, 250);
 // Looping is one setting for the whole app, with a button on the main page and one in the editor.
 let onLoop = null;
 function setLoop(on) {
   looping = on; store.set('loop', on ? 1 : '');
-  PIECES.forEach(p => { if (p !== live?.piece) arrange(p); }); live?.session.rearrange(); onLoop?.();
+  live?.session.setPasses(); onLoop?.();
   document.querySelectorAll('.loop').forEach(b => { b.setAttribute('aria-pressed', on); b.title = on ? 'Loop is on' : 'Loop is off'; });
 }
 document.querySelectorAll('.loop').forEach(b => b.addEventListener('click', () => { setLoop(!looping); miniDirty = true; }));
-setLoop(!!store.get('loop'));
+setLoop(!!store.get('loop')); showDeck();
 addEventListener('keydown', e => { if (e.key === 'Escape') halt(1.4); });
 
 // When an installed iPhone app is left, iOS cuts Web Audio off mid-sound and holds the last scrap as a buzz,
@@ -146,7 +193,7 @@ function follow() {
   const to = clamp(page.scrollTop, 0, Math.max(0, page.scrollHeight - page.clientHeight));
   if (to !== scrolled) { scrolled = to; list.style.transform = `translate3d(0,${-to}px,0)`; }
 }
-page.addEventListener('scroll', follow, { passive: true });
+page.addEventListener('scroll', follow, { passive: true }); page.addEventListener('scroll', () => closeSounds(), { passive: true });
 let W = 1, H = 1, clipTop = -999, miniDirty = true; // clipTop: where glass fades out under a phone's clock
 const stage = panes.find(p => p.stage);
 // iOS can move things after launch (the status bar area, the screen height) without a resize event,
@@ -192,13 +239,13 @@ panes.forEach(wire);
 
 // ---------- What the editor needs from here ----------
 globalThis.GlassApp = {
-  engine: wake, halt, set onLoop(fn) { onLoop = fn; },
+  engine: wake, halt, openSounds, closeSounds, whenReady, set keepOwn(fn) { keepOwn = fn; }, set onLoop(fn) { onLoop = fn; },
   setEditing(on, glass = []) { editing = on; desk = glass.map(el => Object.assign(paneFor(el), { calm: +el.dataset.pane, sx: 1, sy: 1 })); page.style.visibility = on ? 'hidden' : ''; if (!on) { miniDirty = true; layout(); } },
   // Adds a track, or changes one that is already here without moving its tile.
   setPiece(piece) {
-    piece.rgb = piece.colors.map(rgb); const was = PIECES.find(p => p.id === piece.id);
+    piece.rgb = piece.colors.map(rgb); piece.sound ||= 'organ'; const was = PIECES.find(p => p.id === piece.id);
     if (was) {
-      if (live?.piece === was) halt(0.4);
+      if (live?.piece === was || pending === was) halt(0.4);
       Object.keys(was).forEach(k => delete was[k]); Object.assign(was, piece);
       const li = $('#play-' + piece.id).closest('li'); li.querySelector('b').textContent = piece.mood; li.querySelector('small').textContent = piece.line; li.querySelector('.dots').setAttribute('aria-label', 'Options for ' + piece.mood);
     } else {
@@ -211,7 +258,7 @@ globalThis.GlassApp = {
   reveal(id) { const p = panes.find(q => q.piece?.id === id); page.scrollTo({ top: p.y - page.clientHeight / 2, behavior: calm.matches ? 'auto' : 'smooth' }); setTimeout(() => p.gleam = 0, 550); },
   removePiece(id) {
     const i = PIECES.findIndex(p => p.id === id && p.own); if (i < 0) return;
-    if (live?.piece.id === id) halt(0.4);
+    if ((live?.piece || pending)?.id === id) halt(0.4); if (recent.id === id) { recent = PIECES[0]; showDeck(); }
     PIECES.splice(i, 1); panes.splice(panes.findIndex(p => p.piece?.id === id), 1); $('#play-' + id).closest('li').remove(); $('#minename').hidden = !$('#mine').children.length;
     layout();
   }
@@ -368,7 +415,7 @@ const verts = new Float32Array(8 * 40000); let vn = 0;
 const put = (x, y, side, core, c, a) => { const i = vn * 8; verts[i] = x; verts[i + 1] = y; verts[i + 2] = side; verts[i + 3] = core; verts[i + 4] = c[0]; verts[i + 5] = c[1]; verts[i + 6] = c[2]; verts[i + 7] = a; vn++; };
 const pts = []; const addPoint = (x, y, s, ring, c, a) => pts.push(x, y, s, ring, c[0], c[1], c[2], a);
 let minis = [];
-const lastSound = p => p.round ? p.length : p.end + TAIL * 0.5;
+const lastSound = p => p.end + TAIL * 0.5;
 function buildMinis() {
   miniDirty = false; minis = []; vn = 0;
   const tiles = panes.filter(p => p.piece), tile = tiles[0], top = -tile.h / 2 + 22, room = Math.floor(verts.length / 8 / 4 / 2 / (tiles.length + 1)) - 2, text = Math.max(...[...document.querySelectorAll('.tiles span')].map(s => s.offsetHeight + parseFloat(getComputedStyle(s).bottom))), h = Math.max(24, tile.h - text - 34), M = Math.min(150, room);
@@ -438,7 +485,7 @@ function chordLines(vis) {
   const { piece, now, speed, headX } = vis, out = [], L = piece.length, left = stage.x - stage.w / 2, right = left + stage.w;
   for (let loop = Math.max(0, Math.floor((now - (headX - left) / speed) / L)); ; loop++) {
     for (const c of piece.chords) { const x = headX + (loop * L + c.t - now) * speed; if (x > right) return out; if (x > left && !c.same) out.push({ x, name: c.name }); }
-    if (!piece.round || loop > now / L + 4) return out;
+    if (loop + 1 >= piece.passes || loop > now / L + 4) return out;
   }
 }
 
@@ -523,7 +570,7 @@ function draw(dt) {
   const dots = [];
   panes.forEach(p => {
     const m = p.piece && minis.find(x => x.piece === p.piece); if (!m) return;
-    const on = live?.piece === p.piece && live.now > 0, head = on ? Math.min(1, (p.piece.round ? live.now % p.piece.length : live.now) / lastSound(p.piece)) : -1;
+    const on = live?.piece === p.piece && live.now > 0, head = on ? Math.min(1, (p.piece.passes > 1 ? live.now % p.piece.length : live.now) / lastSound(p.piece)) : -1;
     gl.uniform2f(u.U, p.x + p.dx, p.top + p.dy); gl.uniform2f(u.K, p.sx, p.sy); gl.uniform1f(u.head, head); gl.uniform1f(u.bright, 1 + 0.35 * p.hover);
     drawStrips(u, m.strips);
     if (on && p.top - p.h / 2 > clipTop) for (let v = 0; v < N; v++) { const o = voiceAt(p.piece, v, live.now); if (o.gate > 0.05) dots.push(p.x + p.dx + (-m.w / 2 + head * m.w) * p.sx, p.top + p.dy + (m.top + m.h * (1 - (o.n + o.vib * 2 - p.piece.low) / (p.piece.high - p.piece.low))) * p.sy, 20, 0, ...p.piece.rgb[v], 1); }

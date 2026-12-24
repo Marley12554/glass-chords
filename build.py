@@ -10,6 +10,17 @@ read = lambda name: (src / name).read_text().strip()
 page = read('page.html')
 for mark, name in [('CHORDS', 'chords.js'), ('ENGINE', 'engine.js'), ('SKIES', 'skies.js'), ('VIEW', 'view.js'), ('EDITOR', 'editor.js')]:
     page = page.replace(f'/*{mark}*/', read(name))
+# Recordings carry a hash in their name, so a phone can keep each one for good.
+zones = {}
+for d in (docs, dist): (d / 'sounds').mkdir(exist_ok=True)
+for name, rows in json.loads(read('sounds/table.json')).items():
+    data = (src / f'sounds/{name}.mp3').read_bytes(); file = f'sounds/{name}.{hashlib.sha256(data).hexdigest()[:8]}.mp3'
+    zones[name] = {'file': file, 'zones': rows}
+    for d in (docs, dist):
+        for old in (d / 'sounds').glob(f'{name}.*.mp3'):
+            if old.name != Path(file).name: old.unlink()
+        (d / file).write_bytes(data)
+page = page.replace('/*ZONES*/{}/**/', json.dumps(zones, separators=(',', ':')))
 (dist / 'index.html').write_text(page)
 
 app = re.sub(r'<meta name="claude:search"[^>]*>\n', '', page)

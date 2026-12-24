@@ -11,6 +11,12 @@ self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
   if (e.request.mode === 'navigate' && url.href.split(/[?#]/)[0].replace(/index\.html$/, '') === HOME) {
     e.respondWith(caches.match(HOME).then(hit => hit || fetch(e.request)));
+  } else if (url.href.startsWith(HOME + 'sounds/')) {
+    e.respondWith(caches.open(CACHE + '-sounds').then(async c => {
+      const hit = await c.match(e.request.url); if (hit) return hit;
+      const res = await fetch(e.request); if (res.ok) c.put(e.request.url, res.clone());
+      return res;
+    }));
   } else if (/^fonts\.(googleapis|gstatic)\.com$/.test(url.hostname)) {
     e.respondWith(caches.open(CACHE).then(async c => {
       const hit = await c.match(e.request.url); if (hit) return hit;
