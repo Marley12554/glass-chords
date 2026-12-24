@@ -9,26 +9,36 @@ PIECES.forEach(p => {
 });
 
 // ---------- Page ----------
-$('#tiles').innerHTML = PIECES.map(p => `<li><button type="button" id="play-${p.id}" aria-pressed="false" data-glass><span><b>${p.mood}</b><small>${p.line}</small></span>
+function tileFor(p) {
+  const li = document.createElement('li'); if (p.id === 'dune') li.className = 'wide';
+  li.innerHTML = `<button type="button" id="play-${p.id}" aria-pressed="false" data-glass><span><b></b><small></small></span>
 <svg class="go" viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M7 5.2c0-1 1.1-1.6 2-1.1l10.6 6.6c.9.5.9 1.8 0 2.4L9 19.8c-.9.5-2-.1-2-1.1z"/></svg>
-<svg class="stop" viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="3.5"/></svg></button></li>`).join('');
+<svg class="stop" viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="3.5"/></svg></button>`;
+  li.querySelector('b').textContent = p.mood; li.querySelector('small').textContent = p.line;
+  return li;
+}
+PIECES.forEach(p => $('#tiles').append(tileFor(p)));
+$('#tiles').insertAdjacentHTML('beforeend', `<li class="wide" id="newitem"><button type="button" id="newtrack" data-glass><span><b>Make your own</b><small>Drag four singers and see the chord they make</small></span><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 4.5v15M4.5 12h15"/></svg></button></li>`);
 $('#skies').insertAdjacentHTML('beforeend', [...SKIES, { id: 'auto', name: 'Match the mood', dot: 'conic-gradient(#7a5cff,#ff8fb0,#ffc25e,#3fe0a0,#4fc8e0,#7a5cff)' }]
   .map(s => `<label title="${s.name}"><input type="radio" name="sky" id="sky-${s.id}" value="${s.id}" aria-label="${s.name}"><i style="background:${s.dot}"></i></label>`).join(''));
 $('#names').innerHTML = '<span></span>'.repeat(N); $('#coming').innerHTML = '<span></span>'.repeat(8);
 const nameTags = [...document.querySelectorAll('#names span')], comingTags = [...document.querySelectorAll('#coming span')];
 
 // ---------- Playing ----------
-let engine = null, live = null, clock = 0, lastChord = -1;
+let editing = false, recent = null, engine = null, live = null, clock = 0, lastChord = -1;
 const visuals = [];   // what the sky is drawing: the playing piece, plus any that are fading out
 const ghost = { piece: PIECES[0], now: 12, alpha: 1, level: 0.6 }; // a silent one, so the stage is never empty
 const HINT = $('#how').textContent;
-function play(piece) {
+function wake() {
   if (!engine) {
     const AC = window.AudioContext || window.webkitAudioContext;
-    engine = new Engine(new AC({ latencyHint: 'playback' }));
+    engine = new Engine(new AC({ latencyHint: 'balanced' }));
     setVolume();
   }
-  engine.ctx.resume();
+  return engine;
+}
+function play(piece) {
+  wake().ctx.resume();
   const again = live && live.piece === piece;
   halt(again ? 1.4 : 1.0);
   if (again) return;
@@ -37,13 +47,14 @@ function play(piece) {
   live = { piece, session, now: -0.12, alpha: 1, level: 1, playing: true };
   visuals.push(live); clock = engine.ctx.currentTime; lastChord = -1;
   $('#play-' + piece.id).setAttribute('aria-pressed', 'true');
+  recent = piece; $('#edit').hidden = false; $('#edit').textContent = 'Edit ' + piece.mood;
   $('#title').textContent = piece.mood; $('#how').textContent = piece.about;
   if (skyChoice === 'auto' || piece.ownSky) setSky(piece.sky); else setSky(skyChoice);
 }
 function halt(fade) {
   if (!live) return;
   live.session.stop(fade); live.playing = false;
-  $('#play-' + live.piece.id).setAttribute('aria-pressed', 'false');
+  $('#play-' + live.piece.id)?.setAttribute('aria-pressed', 'false');
   live = null; if (skyChoice !== 'auto') setSky(skyChoice);
   $('#title').textContent = 'Glass chords'; $('#how').textContent = HINT; $('#chord').textContent = '';
 }
@@ -77,10 +88,11 @@ chooseSky(saved && document.getElementById('sky-' + saved) ? saved : 'nebula');
 
 // ---------- Glass panes: where they are, and how they spring ----------
 const pointer = { x: -999, y: -999, on: false };
-const panes = [...document.querySelectorAll('[data-glass]')].map(el => {
+const paneFor = el => {
   const piece = PIECES.find(p => el.id === 'play-' + p.id) || null;
   return { el, piece, stage: el.id === 'stage', x: 0, y: 0, top: 0, w: 0, h: 0, s: 1, v: 0, hover: 0, over: false, down: false, gleam: 9, dx: 0, dy: 0, play: 0, lx: -0.55, ly: -0.83 };
-});
+};
+const panes = [...document.querySelectorAll('[data-glass]')].map(paneFor);
 const page = $('#page'), list = $('#list');
 // The browser scrolls on its own thread, so anything it moved would run ahead of the glass drawn
 // here. Instead the scroller only reports a distance, and text and glass both move by that number.
@@ -115,7 +127,7 @@ new ResizeObserver(layout).observe($('#tiles')); addEventListener('resize', layo
 document.fonts?.ready.then(layout); layout();
 addEventListener('pointermove', e => { pointer.x = e.clientX; pointer.y = e.clientY; pointer.on = e.pointerType === 'mouse'; }, { passive: true });
 document.addEventListener('pointerleave', () => pointer.on = false);
-panes.forEach(p => {
+const wire = p => {
   const gleam = () => { if (p.gleam > 0.9) p.gleam = 0; };
   if (p.stage) return;
   p.el.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') { p.over = true; gleam(); } });
@@ -130,7 +142,28 @@ panes.forEach(p => {
     page.scrollTop = clamp(page.scrollTop, top - room + 16, top - Math.min(44 + Math.max(0, clipTop), room / 2));
   });
   p.el.addEventListener('click', () => play(p.piece));
-});
+};
+panes.forEach(wire);
+
+// ---------- What the editor needs from here ----------
+globalThis.GlassApp = {
+  engine: wake, halt, current: () => recent,
+  setEditing(on) { editing = on; page.style.visibility = on ? 'hidden' : ''; if (!on) { miniDirty = true; layout(); } },
+  addPiece(piece) {
+    piece.rgb = piece.colors.map(rgb); this.removePiece(piece.id);
+    PIECES.push(piece); const li = tileFor(piece); $('#newitem').before(li);
+    const p = paneFor(li.querySelector('button')); panes.push(p); wire(p); recent = editing ? piece : recent;
+    if (editing) { $('#edit').hidden = false; $('#edit').textContent = 'Edit ' + piece.mood; }
+    layout();
+  },
+  removePiece(id) {
+    const i = PIECES.findIndex(p => p.id === id && p.own); if (i < 0) return;
+    if (live?.piece.id === id) halt(0.4);
+    PIECES.splice(i, 1); panes.splice(panes.findIndex(p => p.piece?.id === id), 1); $('#play-' + id).closest('li').remove();
+    if (recent?.id === id) { recent = null; $('#edit').hidden = true; }
+    layout();
+  }
+};
 
 // ---------- Drawing ----------
 const canvas = $('#gl');
@@ -286,7 +319,7 @@ let minis = [];
 const lastSound = p => p.round ? p.length : p.end + TAIL * 0.5;
 function buildMinis() {
   miniDirty = false; minis = []; vn = 0;
-  const tiles = panes.filter(p => p.piece), tile = tiles[0], top = -tile.h / 2 + 22, text = Math.max(...[...document.querySelectorAll('#tiles span')].map(s => s.offsetHeight + parseFloat(getComputedStyle(s).bottom))), h = Math.max(24, tile.h - text - 34), M = 150;
+  const tiles = panes.filter(p => p.piece), tile = tiles[0], top = -tile.h / 2 + 22, room = Math.floor(verts.length / 8 / 4 / 2 / (tiles.length + 1)) - 2, text = Math.max(...[...document.querySelectorAll('#tiles span')].map(s => s.offsetHeight + parseFloat(getComputedStyle(s).bottom))), h = Math.max(24, tile.h - text - 34), M = Math.min(150, room);
   PIECES.forEach(piece => {
     const strips = [], end = lastSound(piece), w = tiles.find(p => p.piece === piece).w - 34;
     for (let v = 0; v < N; v++) {
@@ -422,6 +455,7 @@ function draw(dt) {
   gl.bindTexture(gl.TEXTURE_2D, G.scene.tex); gl.generateMipmap(gl.TEXTURE_2D);
   gl.disable(gl.BLEND); gl.bindVertexArray(G.quad); pass(G.blit, null); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 
+  if (editing) return;
   gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   u = pass(G.glass, null); gl.uniform1f(u.dpr, G.dpr); gl.uniform1f(u.beat, energy);
   panes.forEach(p => {
@@ -468,7 +502,8 @@ function drawStage(dt) {
 
   // note names sit beside the playhead, nudged apart when voices are close
   const ys = (shown.heads || []).slice(), px = shown.headX - sx;
-  for (let r = 0; r < 4; r++) for (let v = 0; v < N - 1; v++) { const gap = ys[v] - ys[v + 1]; if (gap < 17) { ys[v] += (17 - gap) / 2; ys[v + 1] -= (17 - gap) / 2; } }
+  const order = ys.map((_, v) => v).sort((a, b) => ys[b] - ys[a] || a - b); // singers may cross in someone's own track
+  for (let r = 0; r < 4; r++) for (let q = 0; q < N - 1; q++) { const v = order[q], w = order[q + 1], gap = ys[v] - ys[w]; if (gap < 17) { ys[v] += (17 - gap) / 2; ys[w] -= (17 - gap) / 2; } }
   nameTags.forEach((tag, v) => {
     const on = live && shown.gates?.[v] > 0.3, text = on ? live.piece.chords[chordAt(live.piece, live.now)].names[v] : '-';
     tag.style.opacity = on ? 1 : 0; if (text === '-') return;

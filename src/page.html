@@ -52,7 +52,10 @@ button,input{font:inherit;color:inherit}
 #coming span{color:rgba(255,255,255,.78);font-size:15px}
 
 #tiles{list-style:none;margin:0;padding:0;display:grid;gap:14px;grid-template-columns:repeat(4,minmax(0,1fr))}
-#tiles li:last-child{grid-column:1/-1}
+#tiles .wide{grid-column:1/-1}
+#tiles #newtrack{height:96px}
+#edit{position:absolute;right:12px;top:12px;height:44px;max-width:46%;padding:0 16px;border:0;border-radius:22px;background:rgba(255,255,255,.16);box-shadow:inset 0 0 0 1px rgba(255,255,255,.3);font-weight:600;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:auto;cursor:pointer}
+#edit[hidden],#editor[hidden]{display:none}
 #tiles button{position:relative;display:block;width:100%;height:clamp(144px,16vh,184px);border:0;background:none;padding:0 18px 14px;text-align:left;cursor:pointer;border-radius:30px;will-change:transform;-webkit-tap-highlight-color:transparent;outline:0;touch-action:manipulation;text-shadow:inherit}
 #tiles button:focus-visible{outline:2.5px solid #fff;outline-offset:4px}
 #tiles span{position:absolute;left:20px;right:54px;bottom:15px;display:block}
@@ -66,6 +69,19 @@ button#update{cursor:pointer}button#update:focus-visible{outline:2.5px solid #ff
 .plain #tiles button,.plain #bar{background:rgba(255,255,255,.14);backdrop-filter:blur(14px) saturate(1.5);-webkit-backdrop-filter:blur(14px) saturate(1.5);box-shadow:inset 0 1px 1px rgba(255,255,255,.6),0 8px 30px rgba(0,0,0,.25)}
 .plain body{background:linear-gradient(#0b1c55,#2a2f86 60%,#5a3a86)}
 
+#editor{position:fixed;z-index:4;left:0;top:0;width:100%;height:var(--full,100%);display:flex;flex-direction:column;gap:8px;padding:calc(12px + var(--sat)) max(12px,calc((100vw - 1100px)/2)) calc(14px + env(safe-area-inset-bottom,0px));background:rgba(5,9,34,.72);text-shadow:none;-webkit-user-select:none;user-select:none}
+#editor button{min-width:44px;height:44px;padding:0 13px;border:0;border-radius:16px;background:rgba(255,255,255,.14);box-shadow:inset 0 0 0 1px rgba(255,255,255,.2);font-weight:600;font-size:15px;white-space:nowrap;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+#editor button:active{background:rgba(255,255,255,.3)}#editor button:disabled{opacity:.35;cursor:default}
+#editor :focus-visible{outline:2.5px solid #fff;outline-offset:2px}
+#editor #again[aria-pressed=true],#editor #playdraft{background:#fff;color:#10163c}
+#editor #playdraft{width:56px;padding:0;display:grid;place-items:center}#playdraft svg{width:22px;height:22px}#playdraft .stop,#playdraft[aria-pressed=true] .go{display:none}#playdraft[aria-pressed=true] .stop{display:block}
+#editor header{display:flex;gap:8px}#trackname{flex:1;height:44px;padding:0 10px;border:0;border-radius:14px;background:none;font-weight:600;font-size:18px;text-align:center;-webkit-user-select:text;user-select:text}#trackname:hover,#trackname:focus{background:rgba(255,255,255,.1)}
+#readout{display:flex;align-items:center;gap:14px;flex:none;height:82px;overflow:hidden;padding:0 6px}#bigchord{flex:none;font-weight:600;font-size:42px;line-height:1.1;letter-spacing:-.025em;white-space:nowrap}#readout p{margin:0;font-size:15px;line-height:1.3}#rub{color:rgba(255,255,255,.7)}#rub.hard{color:#ff9f94;font-weight:600}#rub.gentle{color:#ffd98a}
+#roll{flex:1;min-height:180px;overflow-x:auto;overflow-y:hidden;border-radius:24px;background:rgba(3,6,26,.62);box-shadow:inset 0 0 0 1px rgba(255,255,255,.22);scrollbar-width:none}#roll::-webkit-scrollbar{display:none}
+#rollart{display:block;touch-action:pan-x;cursor:ns-resize;font-family:inherit;outline:0}
+.tools{display:flex;align-items:center;gap:7px}.tools p,.tools label{flex:1;margin:0;padding-left:6px;font-weight:600;font-size:16px;white-space:nowrap}.tools output{min-width:26px;text-align:center;font-weight:600;font-variant-numeric:tabular-nums}
+.tools label{flex:none}.tools input{flex:1;height:44px;margin:0 6px;accent-color:#fff}.tools small{font-size:13px;color:rgba(255,255,255,.7);white-space:nowrap}
+@media(max-width:640px){#editor button{padding:0 10px;font-size:14px}.last{flex-wrap:wrap}.last input{min-width:60%}.last small{flex:1;text-align:right}#bigchord{font-size:32px}#readout p{font-size:14px}}
 @media(max-width:1020px){:root{--top:148px;--stage:clamp(230px,37vh,400px)}#tiles{grid-template-columns:repeat(3,minmax(0,1fr))}#tiles button{height:140px}#now{top:calc(84px + var(--sat));max-width:none;right:var(--side)}#now h1{font-size:30px}}
 @media(max-width:640px){
   :root{--top:170px;--stage:clamp(230px,34vh,360px)}
@@ -86,10 +102,23 @@ button#update{cursor:pointer}button#update:focus-visible{outline:2.5px solid #ff
 </div>
 
 <header id="now"><h1 id="title">Glass chords</h1><p id="how">Pick a tile. Only the notes about to move will tremble.</p></header>
-<div id="stage" data-glass aria-hidden="true"><p id="chord"></p><div id="names"></div><div id="coming"></div></div>
+<div id="stage" data-glass><p id="chord" aria-hidden="true"></p><div id="names" aria-hidden="true"></div><div id="coming" aria-hidden="true"></div><button type="button" id="edit" hidden>Edit</button></div>
 <main class="wrap"><ul id="tiles"></ul></main>
 </div></div><div id="run"></div></div>
 
+<section id="editor" aria-label="Track editor" hidden>
+  <header><button type="button" id="done">Done</button><input id="trackname" type="text" maxlength="24" aria-label="Track name" autocomplete="off"><button type="button" id="undo">Undo</button>
+  <button type="button" id="playdraft" aria-pressed="false" aria-label="Play from the selected chord"><svg class="go" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5.2c0-1 1.1-1.6 2-1.1l10.6 6.6c.9.5.9 1.8 0 2.4L9 19.8c-.9.5-2-.1-2-1.1z"/></svg><svg class="stop" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="3.5"/></svg></button></header>
+  <div id="readout" role="status"><strong id="bigchord"></strong><div><p id="words"></p><p id="rub"></p></div></div>
+  <div id="roll"><svg id="rollart" tabindex="0" role="application" aria-label="Drag a singer up or down. Arrow keys move the selected singer and chord."></svg></div>
+  <div class="tools"><p><b id="who"></b> <span id="whatnote"></span></p><button type="button" id="down" aria-label="Down a half step">Down</button><button type="button" id="up" aria-label="Up a half step">Up</button><button type="button" id="mute">Silence</button><button type="button" id="again" aria-pressed="false">Sing again</button></div>
+  <div class="tools"><p>Chord</p><button type="button" id="shorter" aria-label="Shorter">−</button><output id="beats" aria-label="Beats"></output><button type="button" id="longer" aria-label="Longer">+</button><button type="button" id="split">Split</button><button type="button" id="dupe">Repeat</button><button type="button" id="remove">Delete</button></div>
+  <div class="tools last"><label for="speed">Speed</label><input id="speed" type="range" min="40" max="180" step="1"><button type="button" id="copytext">Copy as text</button><button type="button" id="scrap">Delete track</button><small id="saved">Saved on this device</small></div>
+</section>
+
+<script>
+/*CHORDS*/
+</script>
 <script>
 /*ENGINE*/
 </script>
@@ -98,6 +127,9 @@ button#update{cursor:pointer}button#update:focus-visible{outline:2.5px solid #ff
 </script>
 <script>
 /*VIEW*/
+</script>
+<script>
+/*EDITOR*/
 </script>
 </body>
 </html>

@@ -211,36 +211,41 @@ const prettyChord = n => n.replace(/#/g, '♯').replace(/([A-G])b/g, '$1♭').re
 // has just arrived waits until halfway. A voice left over from the last chord has
 // become the tense note, so it starts at once. A voice that will stay put is still.
 const TAIL = 1.6, BREATH = 0.45;
-PIECES.forEach(p => {
+function prepare(p) {
   let t = 0, shown = '';
-  p.chords = p.score.split('\n').map(line => {
+  const add = (beats, name, same, notes, names, again) => { p.chords.push({ t, d: beats * p.beat, name, same, notes, names, again }); t += beats * p.beat; };
+  p.chords = [];
+  if (p.steps) p.steps.forEach(s => { const c = nameChord(s.n); add(s.d, c.name, c.name === shown, s.n, c.names, s.again); shown = c.name; });
+  else p.score.split('\n').forEach(line => {
     const [beats, name, ...notes] = line.trim().split(/\s+/);
     if (name !== '.') shown = prettyChord(name);
-    const c = { t, d: beats * p.beat, name: shown, same: name === '.', notes: notes.map(n => n === '-' ? null : toMidi(n)), names: notes.map(n => n.replace(/\d/, '').replace('#', '♯').replace('b', '♭')) };
-    t += c.d;
-    return c;
+    add(+beats, shown, name === '.', notes.map(n => n === '-' ? null : toMidi(n)), notes.map(n => n.replace(/\d/, '').replace('#', '♯').replace('b', '♭')));
   });
   const cs = p.chords, last = cs.length - 1;
-  p.length = t + (p.round ? 0 : TAIL * 0.4 + BREATH);
-  p.end = p.round ? Infinity : t - TAIL * 0.6; // where the final chord starts to fade
+  p.length = t + TAIL * 0.4 + BREATH;
+  p.end = Math.max(t * 0.5, t - TAIL * 0.6); // where the final chord starts to fade
   p.voices = Array.from({ length: N }, (_, v) => {
-    const moves = [], shakes = [], first = cs.findIndex(c => c.notes[v] !== null);
+    const moves = [], shakes = [], spans = []; let sung = null; // spans: when this voice is sounding at all
     cs.forEach((c, i) => {
-      const n = c.notes[v], next = i < last ? cs[i + 1] : p.round ? cs[0] : null, before = i > 0 ? cs[i - 1].notes[v] : p.round ? cs[last].notes[v] : null;
-      if (n === null) return;
-      if (next && next.notes[v] !== n) {
-        const arrive = c.t + c.d, g = Math.min(p.glide, c.d * 0.4);
-        moves.push({ t: arrive, g, from: n, n: next.notes[v] });
-        const on = before === n ? c.t + 0.15 : c.t + c.d * 0.48;
-        if (arrive - g - on > 0.2) shakes.push([on, arrive - g]);
+      const n = c.notes[v], next = i < last ? cs[i + 1] : null, before = i > 0 ? cs[i - 1].notes[v] : null;
+      if (n === null) { if (before !== null) spans.at(-1)[1] = c.t; return; }
+      if (before === null) { spans.push([c.t, Infinity]); if (sung !== null && sung !== n) moves.push({ t: c.t, g: 0.01, from: sung, n }); }
+      else if (before !== n) moves.push({ t: c.t, g: Math.min(p.glide, cs[i - 1].d * 0.4), from: before, n });
+      else if (c.again?.[v]) { spans.at(-1)[1] = c.t - Math.min(0.1, cs[i - 1].d * 0.25); spans.push([c.t, Infinity]); } // same note, sung again
+      sung = n;
+      if (next && next.notes[v] !== null && next.notes[v] !== n) {
+        const off = c.t + c.d - Math.min(p.glide, c.d * 0.4), on = before === n ? c.t + 0.15 : c.t + c.d * 0.48;
+        if (off - on > 0.2) shakes.push([on, off]);
       } else if (!next) shakes.push([c.t + c.d * (v === p.lead ? 0.3 : 0.52), p.length]);
     });
     const joined = shakes.reduce((out, [on, off]) => { const prev = out.at(-1); if (prev && on - prev[1] < 0.2) prev[1] = off; else out.push([on, off]); return out; }, []);
-    return { start: cs[first].notes[v], on: cs[first].t, moves, shakes: joined };
+    return { start: cs.find(c => c.notes[v] !== null)?.notes[v] ?? 60, on: spans[0]?.[0] ?? 0, spans, moves, shakes: joined };
   });
   const all = cs.flatMap(c => c.notes).filter(n => n !== null);
-  p.low = Math.min(...all); p.high = Math.max(...all);
-});
+  p.low = Math.min(...all, 74); p.high = Math.max(...all, p.low + 5);
+  return p;
+}
+PIECES.forEach(prepare);
 
 // Where a voice is at time t: pitch, vibrato in semitones, loudness, seconds since it landed.
 // The audio below is automated with these same curves, so the picture is the sound.
@@ -249,14 +254,16 @@ const VIB_IN = 0.2, VIB_OUT = 0.045;
 const pitchState = { n: 0, vib: 0, gate: 0, age: 0 };
 function voiceAt(piece, v, t) {
   const voice = piece.voices[v], L = piece.length, o = pitchState, tt = t - Math.floor(t / L) * L, m = voice.moves;
-  o.n = voice.start; o.age = piece.round && t >= L ? 9 : tt - voice.on;
+  o.n = voice.start; o.age = tt - voice.on;
   for (let i = m.length - 1; i >= 0; i--) {
     if (tt >= m[i].t - m[i].g) { o.n = m[i].from + (m[i].n - m[i].from) * ease((tt - m[i].t + m[i].g) / m[i].g); o.age = tt >= m[i].t ? tt - m[i].t : 9; break; }
   }
   let depth = 0;
   for (const [on, off] of voice.shakes) if (tt > on) depth = tt < off ? 1 - Math.exp(-(tt - on) / VIB_IN) : Math.exp(-(tt - off) / VIB_OUT);
   o.vib = depth * Math.sin(2 * Math.PI * piece.vib[0] * t) * piece.vib[1] / 100;
-  o.gate = t < 0 || tt < voice.on ? (piece.round && t >= L ? 1 : 0) : tt > piece.end ? Math.max(0, 1 - (tt - piece.end) / TAIL) : 1;
+  let gate = 0;
+  if (t >= 0) for (const [on, off] of voice.spans) { if (tt < on) break; gate = tt < off ? 1 : Math.max(0, 1 - (tt - off) / 0.08); if (tt - on < o.age) o.age = tt - on; }
+  o.gate = tt > piece.end ? gate * Math.max(0, 1 - (tt - piece.end) / TAIL) : gate;
   return o;
 }
 function chordAt(piece, t) {
@@ -359,7 +366,8 @@ class Session {
         for (let i = 1; i <= STEPS; i++) pitch.linearRampToValueAtTime(cents(m.from + (m.n - m.from) * ease(i / STEPS)), b + m.t - m.g + m.g * i / STEPS);
       });
       voice.shakes.forEach(([on, off]) => { shake.setTargetAtTime(1, b + on, VIB_IN); shake.setTargetAtTime(0, b + off, VIB_OUT); });
-      env.setTargetAtTime(1, b + voice.on, 0.03); env.setTargetAtTime(0, b + piece.end, TAIL * 0.3);
+      voice.spans.forEach(([on, off]) => { env.setTargetAtTime(1, b + on, 0.03); if (off < piece.end) env.setTargetAtTime(0, b + off, 0.022); });
+      env.setTargetAtTime(0, b + piece.end, TAIL * 0.3);
     });
   }
   stop(fade = 1.1) {
