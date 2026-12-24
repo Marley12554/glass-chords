@@ -221,5 +221,31 @@ const SKIES = [
       vec2 up=px+vec2(t*46.,sin(t*.5+px.x*.008)*14.); // grains carried on the wind
       c+=vec3(1.,.66,.36)*(stars(up,64.,30.,.36,5.,.8).r*.45+stars(up*vec2(1.,1.15),170.,60.,.36,9.,1.5).r*.5)*smoothstep(.30,-.10,p.y);
       return c*.88; }`
+  },
+  {
+    // Four colours that flow into each other. pal holds them, multi turns them into a travelling rainbow.
+    id: 'gradient', name: 'Colors', dot: 'conic-gradient(#ff5f7a,#ffb54a,#f6e55f,#3fe0a0,#4fb8ff,#8a6bff,#ff5fc8,#ff5f7a)',
+    soft: `uniform vec3 pal[4]; uniform float multi;
+    vec3 soft(vec2 p){
+      vec2 q=vec2(p.x/pow(clamp(R.x/R.y,.4,1.8),.8),p.y)*1.9; float a=t*.21+T*.08; // same amount of colour on a phone as on a wide screen
+      q+=.42*vec2(sin(q.y*2.3+a),cos(q.x*2.0-a*.83)); q+=.26*vec2(sin(q.y*3.7-a*1.21+1.7),cos(q.x*3.3+a*.94+.6));
+      float x=.5+.5*sin(q.x*2.1+a*.7), y=.5+.5*sin(q.y*2.5-a*.55+q.x*.8), z=.5+.5*sin((q.x-q.y)*2.2+a*.61+2.);
+      vec3 c=mix(mix(pal[0],pal[1],smoothstep(.18,.82,x)),mix(pal[2],pal[3],smoothstep(.18,.82,z)),smoothstep(.15,.85,y));
+      float hue=q.x*.40+q.y*.46+a*.20; vec3 r=pow(.5+.5*cos(6.2832*(hue-vec3(0.,.333,.667))),vec3(1.25)); r=mix(r,vec3(dot(r,vec3(.33))),.08)*(.50+.50*y);
+      c=mix(c,r,multi);
+      float fold=pow(1.-abs(2.*fract((q.x*.8+q.y*.6)*.9+a*.09)-1.),6.); // soft folds of light, like silk
+      return c*(.80+.30*x*z)+c*fold*(.35+.6*E); }`,
+    crisp: `vec3 crisp(vec2 px,vec2 p,vec3 c){ return c*.92+(c+.12)*stars(px,120.,10.,.30,41.,1.1).g*.35; }`
   }
+];
+// Each palette: four deep colours, so white text stays readable on top.
+const PALETTES = [
+  { id: 'multi', name: 'Multicolor', c: ['#d8304f', '#d9862a', '#1f9e78', '#4a4be0'], multi: 1 },
+  { id: 'violet', name: 'Violet', c: ['#2a0f6b', '#7a3ff0', '#3c1fb0', '#c44fe0'] },
+  { id: 'ocean', name: 'Ocean', c: ['#04285e', '#0f86c9', '#0a4aa8', '#22c0c4'] },
+  { id: 'emerald', name: 'Emerald', c: ['#03382f', '#12a06a', '#0a6a5c', '#79c94a'] },
+  { id: 'rose', name: 'Rose', c: ['#5a0f3c', '#e8487f', '#a12466', '#ff8f7a'] },
+  { id: 'ember', name: 'Ember', c: ['#4a0c10', '#e0461c', '#9c1f1a', '#f59a2c'] },
+  { id: 'sunset', name: 'Sunset', c: ['#3a1470', '#f0633f', '#b02a74', '#f7a63c'] },
+  { id: 'midnight', name: 'Midnight', c: ['#04061c', '#1c2f7a', '#0a1240', '#4a3f9a'] }
 ];

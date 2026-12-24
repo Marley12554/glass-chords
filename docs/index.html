@@ -35,10 +35,17 @@ button,input{font:inherit;color:inherit}
 #skies legend{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
 #skies label{position:relative;width:40px;height:44px;display:grid;place-items:center;cursor:pointer}
 #skies input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
-#skies i{width:24px;height:24px;border-radius:50%;box-shadow:inset 0 1px 1.5px rgba(255,255,255,.75),inset 0 -2px 4px rgba(0,0,0,.35),0 1px 4px rgba(0,0,0,.4);transition:transform .25s cubic-bezier(.3,1.7,.5,1),box-shadow .2s}
+#skies i{pointer-events:none;width:24px;height:24px;border-radius:50%;box-shadow:inset 0 1px 1.5px rgba(255,255,255,.75),inset 0 -2px 4px rgba(0,0,0,.35),0 1px 4px rgba(0,0,0,.4);transition:transform .25s cubic-bezier(.3,1.7,.5,1),box-shadow .2s}
 #skies label:hover i{transform:scale(1.12)}
 #skies :checked+i{transform:scale(1.16);box-shadow:inset 0 1px 1.5px rgba(255,255,255,.75),0 0 0 2.5px rgba(255,255,255,.95),0 2px 8px rgba(0,0,0,.4)}
 #skies :focus-visible+i{outline:2px solid #fff;outline-offset:5px}
+#sky-gradient+i,#palette i{animation:drift 9s linear infinite}#sky-gradient+i{animation-name:spin}
+@keyframes spin{to{rotate:360deg}}@keyframes drift{to{background-position:300% 0}}
+@media(prefers-reduced-motion:reduce){#sky-gradient+i,#palette i{animation:none}}
+#palette{position:absolute;z-index:4;top:calc(80px + var(--sat));right:var(--side);width:min(420px,calc(100vw - 32px));padding:14px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 10px;border-radius:26px;background:rgba(8,12,40,.93);box-shadow:inset 0 0 0 1px rgba(255,255,255,.28),0 14px 44px rgba(0,0,0,.45);text-shadow:none}#palette[hidden]{display:none}
+#palette button{border:0;padding:0;background:none;font-size:14px;font-weight:600;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation;outline:0}
+#palette i{display:block;height:50px;margin-bottom:5px;border-radius:16px;background-size:300% 100%;box-shadow:inset 0 1px 1.5px rgba(255,255,255,.5)}
+#palette [aria-pressed=true] i{box-shadow:0 0 0 2.5px rgba(8,12,40,1),0 0 0 5px #fff}#palette :focus-visible i{outline:2px solid #fff;outline-offset:6px}
 #skyName{width:140px;padding-left:10px;font-size:15px;white-space:nowrap}
 #vol{display:flex;align-items:center;gap:8px;height:44px}
 #vol svg{width:18px;height:18px;flex:none;filter:drop-shadow(0 1px 3px rgba(0,0,0,.4))}
@@ -85,10 +92,10 @@ button#update{cursor:pointer}button#update:focus-visible{outline:2.5px solid #ff
 #editor header{display:flex;gap:8px}#trackname{flex:1;height:44px;padding:0 10px;border:0;border-radius:14px;background:none;font-weight:600;font-size:18px;text-align:center;-webkit-user-select:text;user-select:text}#trackname:hover,#trackname:focus{background:rgba(255,255,255,.1)}
 #readout{display:flex;align-items:center;gap:14px;flex:none;height:82px;overflow:hidden;padding:0 6px}#bigchord{flex:none;font-weight:600;font-size:42px;line-height:1.1;letter-spacing:-.025em;white-space:nowrap}#readout p{margin:0;font-size:15px;line-height:1.3}#rub{color:rgba(255,255,255,.7)}#rub.hard{color:#ff9f94;font-weight:600}#rub.gentle{color:#ffd98a}
 #roll{flex:1;min-height:180px;overflow-x:auto;overflow-y:hidden;border-radius:24px;background:rgba(3,6,26,.62);box-shadow:inset 0 0 0 1px rgba(255,255,255,.22);scrollbar-width:none}#roll::-webkit-scrollbar{display:none}
-#rollart{display:block;touch-action:pan-x;cursor:ns-resize;font-family:inherit;outline:0}
+#rollart{display:block;touch-action:pan-x;cursor:ns-resize;font-family:inherit}#editor #rollart:focus-visible{outline:0}
 .tools{display:flex;align-items:center;gap:7px}.tools p,.tools label{flex:1;margin:0;padding-left:6px;font-weight:600;font-size:16px;white-space:nowrap}.tools output{min-width:26px;text-align:center;font-weight:600;font-variant-numeric:tabular-nums}
 .tools label{flex:none}.tools input{flex:1;height:44px;margin:0 6px;accent-color:#fff}.tools small{font-size:13px;color:rgba(255,255,255,.7);white-space:nowrap}
-@media(max-width:640px){#editor button{padding:0 10px;font-size:14px}.last{flex-wrap:wrap}.last input{min-width:60%}.last small{flex:1;text-align:right}#bigchord{font-size:32px}#readout p{font-size:14px}}
+@media(max-width:640px){#editor button{min-width:42px;padding:0 9px;font-size:14px}.tools{gap:5px}.last{flex-wrap:wrap}.last input{min-width:60%}.last small{flex:1;text-align:right}#bigchord{font-size:32px}#readout p{font-size:14px}}
 @media(max-width:1020px){:root{--top:148px;--stage:clamp(230px,37vh,400px)}#tiles{grid-template-columns:repeat(3,minmax(0,1fr))}#tiles button{height:140px}#now{top:calc(84px + var(--sat));max-width:none;right:var(--side)}#now h1{font-size:30px}}
 @media(max-width:640px){
   :root{--top:170px;--stage:clamp(230px,34vh,360px)}
@@ -103,7 +110,7 @@ button#update{cursor:pointer}button#update:focus-visible{outline:2.5px solid #ff
 // Keeps an installed copy current. The app opens instantly from its saved copy, then asks the
 // server which build is newest. A newer one is downloaded, checked, saved, and switched to.
 {
-const BUILD = '7a5ca97b941b', CACHE = 'glass-chords';
+const BUILD = 'b25f0ec08796', CACHE = 'glass-chords';
 const session = { get(k) { try { return sessionStorage.getItem(k); } catch { return null; } }, set(k, v) { try { sessionStorage.setItem(k, v); } catch {} }, drop(k) { try { sessionStorage.removeItem(k); } catch {} } };
 const home = new URL('./', location.href).href;
 let pill = null, busy = false, touched = false;
@@ -155,6 +162,7 @@ addEventListener('online', check);
   <input id="volume" type="range" min="0" max="100" value="80" aria-label="Volume"></label>
 </div>
 
+<div id="palette" role="group" aria-label="Color themes" hidden></div>
 <header id="now"><h1 id="title">Glass chords</h1><p id="how">Pick a tile. Only the notes about to move will tremble.</p></header>
 <div id="stage" data-glass><p id="chord" aria-hidden="true"></p><div id="names" aria-hidden="true"></div><div id="coming" aria-hidden="true"></div><button type="button" id="edit" hidden>Edit</button></div>
 <main class="wrap"><ul id="tiles"></ul></main>
@@ -166,7 +174,7 @@ addEventListener('online', check);
   <div id="readout" role="status"><strong id="bigchord"></strong><div><p id="words"></p><p id="rub"></p></div></div>
   <div id="roll"><svg id="rollart" tabindex="0" role="application" aria-label="Drag a singer up or down. Arrow keys move the selected singer and chord."></svg></div>
   <div class="tools"><p><b id="who"></b> <span id="whatnote"></span></p><button type="button" id="down" aria-label="Down a half step">Down</button><button type="button" id="up" aria-label="Up a half step">Up</button><button type="button" id="mute">Silence</button><button type="button" id="again" aria-pressed="false">Sing again</button></div>
-  <div class="tools"><p>Chord</p><button type="button" id="shorter" aria-label="Shorter">−</button><output id="beats" aria-label="Beats"></output><button type="button" id="longer" aria-label="Longer">+</button><button type="button" id="split">Split</button><button type="button" id="dupe">Repeat</button><button type="button" id="remove">Delete</button></div>
+  <div class="tools"><p>Beats</p><button type="button" id="shorter" aria-label="Shorter">−</button><output id="beats" aria-label="Beats"></output><button type="button" id="longer" aria-label="Longer">+</button><button type="button" id="split">Split</button><button type="button" id="dupe">Repeat</button><button type="button" id="remove">Delete</button></div>
   <div class="tools last"><label for="speed">Speed</label><input id="speed" type="range" min="40" max="180" step="1"><button type="button" id="copytext">Copy as text</button><button type="button" id="scrap">Delete track</button><small id="saved">Saved on this device</small></div>
 </section>
 
@@ -813,7 +821,33 @@ const SKIES = [
       vec2 up=px+vec2(t*46.,sin(t*.5+px.x*.008)*14.); // grains carried on the wind
       c+=vec3(1.,.66,.36)*(stars(up,64.,30.,.36,5.,.8).r*.45+stars(up*vec2(1.,1.15),170.,60.,.36,9.,1.5).r*.5)*smoothstep(.30,-.10,p.y);
       return c*.88; }`
+  },
+  {
+    // Four colours that flow into each other. pal holds them, multi turns them into a travelling rainbow.
+    id: 'gradient', name: 'Colors', dot: 'conic-gradient(#ff5f7a,#ffb54a,#f6e55f,#3fe0a0,#4fb8ff,#8a6bff,#ff5fc8,#ff5f7a)',
+    soft: `uniform vec3 pal[4]; uniform float multi;
+    vec3 soft(vec2 p){
+      vec2 q=vec2(p.x/pow(clamp(R.x/R.y,.4,1.8),.8),p.y)*1.9; float a=t*.21+T*.08; // same amount of colour on a phone as on a wide screen
+      q+=.42*vec2(sin(q.y*2.3+a),cos(q.x*2.0-a*.83)); q+=.26*vec2(sin(q.y*3.7-a*1.21+1.7),cos(q.x*3.3+a*.94+.6));
+      float x=.5+.5*sin(q.x*2.1+a*.7), y=.5+.5*sin(q.y*2.5-a*.55+q.x*.8), z=.5+.5*sin((q.x-q.y)*2.2+a*.61+2.);
+      vec3 c=mix(mix(pal[0],pal[1],smoothstep(.18,.82,x)),mix(pal[2],pal[3],smoothstep(.18,.82,z)),smoothstep(.15,.85,y));
+      float hue=q.x*.40+q.y*.46+a*.20; vec3 r=pow(.5+.5*cos(6.2832*(hue-vec3(0.,.333,.667))),vec3(1.25)); r=mix(r,vec3(dot(r,vec3(.33))),.08)*(.50+.50*y);
+      c=mix(c,r,multi);
+      float fold=pow(1.-abs(2.*fract((q.x*.8+q.y*.6)*.9+a*.09)-1.),6.); // soft folds of light, like silk
+      return c*(.80+.30*x*z)+c*fold*(.35+.6*E); }`,
+    crisp: `vec3 crisp(vec2 px,vec2 p,vec3 c){ return c*.92+(c+.12)*stars(px,120.,10.,.30,41.,1.1).g*.35; }`
   }
+];
+// Each palette: four deep colours, so white text stays readable on top.
+const PALETTES = [
+  { id: 'multi', name: 'Multicolor', c: ['#d8304f', '#d9862a', '#1f9e78', '#4a4be0'], multi: 1 },
+  { id: 'violet', name: 'Violet', c: ['#2a0f6b', '#7a3ff0', '#3c1fb0', '#c44fe0'] },
+  { id: 'ocean', name: 'Ocean', c: ['#04285e', '#0f86c9', '#0a4aa8', '#22c0c4'] },
+  { id: 'emerald', name: 'Emerald', c: ['#03382f', '#12a06a', '#0a6a5c', '#79c94a'] },
+  { id: 'rose', name: 'Rose', c: ['#5a0f3c', '#e8487f', '#a12466', '#ff8f7a'] },
+  { id: 'ember', name: 'Ember', c: ['#4a0c10', '#e0461c', '#9c1f1a', '#f59a2c'] },
+  { id: 'sunset', name: 'Sunset', c: ['#3a1470', '#f0633f', '#b02a74', '#f7a63c'] },
+  { id: 'midnight', name: 'Midnight', c: ['#04061c', '#1c2f7a', '#0a1240', '#4a3f9a'] }
 ];
 </script>
 <script>
@@ -838,8 +872,7 @@ function tileFor(p) {
 }
 PIECES.forEach(p => $('#tiles').append(tileFor(p)));
 $('#tiles').insertAdjacentHTML('beforeend', `<li class="wide" id="newitem"><button type="button" id="newtrack" data-glass><span><b>Make your own</b><small>Drag four singers and see the chord they make</small></span><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 4.5v15M4.5 12h15"/></svg></button></li>`);
-$('#skies').insertAdjacentHTML('beforeend', [...SKIES, { id: 'auto', name: 'Match the mood', dot: 'conic-gradient(#7a5cff,#ff8fb0,#ffc25e,#3fe0a0,#4fc8e0,#7a5cff)' }]
-  .map(s => `<label title="${s.name}"><input type="radio" name="sky" id="sky-${s.id}" value="${s.id}" aria-label="${s.name}"><i style="background:${s.dot}"></i></label>`).join(''));
+$('#skies').insertAdjacentHTML('beforeend', SKIES.map(s => `<label title="${s.name}"><input type="radio" name="sky" id="sky-${s.id}" value="${s.id}" aria-label="${s.name}"><i style="background:${s.dot}"></i></label>`).join(''));
 $('#names').innerHTML = '<span></span>'.repeat(N); $('#coming').innerHTML = '<span></span>'.repeat(8);
 const nameTags = [...document.querySelectorAll('#names span')], comingTags = [...document.querySelectorAll('#coming span')];
 
@@ -868,13 +901,13 @@ function play(piece) {
   $('#play-' + piece.id).setAttribute('aria-pressed', 'true');
   recent = piece; $('#edit').hidden = false; $('#edit').textContent = 'Edit ' + piece.mood;
   $('#title').textContent = piece.mood; $('#how').textContent = piece.about;
-  if (skyChoice === 'auto' || piece.ownSky) setSky(piece.sky); else setSky(skyChoice);
+  if (piece.ownSky) setSky(piece.sky); else setSky(skyChoice);
 }
 function halt(fade) {
   if (!live) return;
   live.session.stop(fade); live.playing = false;
   $('#play-' + live.piece.id)?.setAttribute('aria-pressed', 'false');
-  live = null; if (skyChoice !== 'auto') setSky(skyChoice);
+  live = null; setSky(skyChoice);
   $('#title').textContent = 'Glass chords'; $('#how').textContent = HINT; $('#chord').textContent = '';
 }
 setInterval(() => { if (live) live.session.scheduleTo(engine.ctx.currentTime + 3); }, 250);
@@ -895,13 +928,27 @@ function setSky(id) {
   if (next === sky) return;
   oldSky = sky; sky = next; skyMix = oldSky ? 0 : 1;
 }
+// The colour picker behind the rainbow dot.
+let palette = PALETTES.find(p => p.id === store.get('palette')) || PALETTES[0];
+const linear = p => p.c.flatMap(rgb).map(x => x * 1.05), inks = Float32Array.from(linear(palette)); let rainbow = palette.multi ? 1 : 0;
+const picker = $('#palette');
+picker.innerHTML = PALETTES.map(p => `<button type="button" id="palette-${p.id}" aria-pressed="false"><i style="background-image:${p.multi ? 'linear-gradient(110deg,#ff5f7a,#ffb54a,#f6e55f,#3fe0a0,#4fb8ff,#8a6bff,#ff5fc8,#ff5f7a)' : `linear-gradient(110deg,${[...p.c, p.c[0]].join()})`}"></i>${p.name}</button>`).join('');
+function choosePalette(p) {
+  palette = p; store.set('palette', p.id); chooseSky('gradient');
+  PALETTES.forEach(q => $('#palette-' + q.id).setAttribute('aria-pressed', q === p));
+}
+PALETTES.forEach(p => $('#palette-' + p.id).addEventListener('click', () => choosePalette(p)));
+function showPicker(on) { picker.hidden = !on; $('#sky-gradient').setAttribute('aria-expanded', on); }
+$('#sky-gradient').addEventListener('click', () => { showPicker(picker.hidden); choosePalette(palette); });
+document.addEventListener('pointerdown', e => { if (!picker.hidden && !picker.contains(e.target) && !e.target.closest('#sky-gradient')) showPicker(false); });
+addEventListener('keydown', e => { if (e.key === 'Escape' && !picker.hidden) { e.stopImmediatePropagation(); showPicker(false); $('#sky-gradient').focus(); } }, true);
 function chooseSky(id) {
   skyChoice = id; store.set('sky', id);
   $('#sky-' + id).checked = true;
-  $('#skyName').textContent = id === 'auto' ? 'Match the mood' : SKIES.find(s => s.id === id).name;
-  setSky(id === 'auto' ? (live ? live.piece.sky : 'nebula') : id);
+  $('#skyName').textContent = id === 'gradient' ? palette.name : SKIES.find(s => s.id === id).name;
+  setSky(id);
 }
-$('#skies').addEventListener('change', e => chooseSky(e.target.value));
+$('#skies').addEventListener('change', e => { chooseSky(e.target.value); if (e.target.value !== 'gradient') showPicker(false); });
 const saved = store.get('sky');
 chooseSky(saved && document.getElementById('sky-' + saved) ? saved : 'nebula');
 
@@ -1238,6 +1285,7 @@ function step(dt) {
     v.end ??= v.now; v.now += dt; v.alpha -= dt * 0.55; if (v.alpha <= 0) visuals.splice(i, 1);
   }
   speed = mix(speed, live ? 1 : 0.45, 1 - Math.exp(-dt * 0.9)); travel += dt * (speed + energy * 0.5) * move;
+  { const k = 1 - Math.exp(-dt * 2.6), to = linear(palette); inks.forEach((x, i) => inks[i] = mix(x, to[i], k)); rainbow = mix(rainbow, palette.multi ? 1 : 0, k); }
   if (skyMix < 1) { skyMix = Math.min(1, skyMix + dt / 1.6); if (skyMix === 1) oldSky = null; }
   panes.forEach(p => {
     const goal = p.down ? 0.955 : p.over && p.piece ? 1.035 : 1, k = calm.matches ? 60 : 1;
@@ -1255,7 +1303,7 @@ function step(dt) {
   draw(dt);
 }
 function pass(prog, to) { gl.bindFramebuffer(gl.FRAMEBUFFER, to ? to.fb : null); const w = to ? to.w : canvas.width, h = to ? to.h : canvas.height; gl.viewport(0, 0, w, h); gl.useProgram(prog.p); if (prog.u.Q) gl.uniform2f(prog.u.Q, w, h); if (prog.u.R) gl.uniform2f(prog.u.R, W, H); return prog.u; }
-const skyUniforms = u => { gl.uniform1f(u.T, travel); gl.uniform1f(u.t, time); gl.uniform1f(u.E, energy); };
+const skyUniforms = u => { gl.uniform1f(u.T, travel); gl.uniform1f(u.t, time); gl.uniform1f(u.E, energy); if (u['pal[0]']) { gl.uniform3fv(u['pal[0]'], inks); gl.uniform1f(u.multi, rainbow); } };
 function drawSky(s, soft, alpha) {
   const pr = skyPrograms(s);
   gl.disable(gl.BLEND); let u = pass(pr.soft, soft); skyUniforms(u); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
@@ -1358,7 +1406,7 @@ const copy = x => JSON.parse(JSON.stringify(x));
 
 // A saved track, turned into something the player understands.
 function toPiece(t) {
-  return prepare({ id: t.id, mood: t.name, line: 'Made by you', about: 'Your own track, saved on this device', own: true, sky: t.sky || 'nebula', beat: 60 / t.bpm, glide: t.glide ?? 0.4, vib: t.vib || [5.5, 28], lead: 2, wet: t.wet ?? 0.34, gain: t.gain ?? 1, colors: COLORS, steps: t.steps });
+  return prepare({ id: t.id, mood: t.name, line: 'Made by you', about: 'Your own track, saved on this device', own: true, sky: t.sky || 'nebula', ownSky: t.sky === 'desert', beat: 60 / t.bpm, glide: t.glide ?? 0.4, vib: t.vib || [5.5, 28], lead: 2, wet: t.wet ?? 0.34, gain: t.gain ?? 1, colors: COLORS, steps: t.steps });
 }
 const valid = t => t && t.id && Array.isArray(t.steps) && t.steps.length && t.steps.every(s => s.d > 0 && Array.isArray(s.n) && s.n.length === 4);
 tracks = tracks.filter(valid); tracks.forEach(t => app.addPiece(toPiece(t)));

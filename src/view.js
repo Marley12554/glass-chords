@@ -19,8 +19,7 @@ function tileFor(p) {
 }
 PIECES.forEach(p => $('#tiles').append(tileFor(p)));
 $('#tiles').insertAdjacentHTML('beforeend', `<li class="wide" id="newitem"><button type="button" id="newtrack" data-glass><span><b>Make your own</b><small>Drag four singers and see the chord they make</small></span><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 4.5v15M4.5 12h15"/></svg></button></li>`);
-$('#skies').insertAdjacentHTML('beforeend', [...SKIES, { id: 'auto', name: 'Match the mood', dot: 'conic-gradient(#7a5cff,#ff8fb0,#ffc25e,#3fe0a0,#4fc8e0,#7a5cff)' }]
-  .map(s => `<label title="${s.name}"><input type="radio" name="sky" id="sky-${s.id}" value="${s.id}" aria-label="${s.name}"><i style="background:${s.dot}"></i></label>`).join(''));
+$('#skies').insertAdjacentHTML('beforeend', SKIES.map(s => `<label title="${s.name}"><input type="radio" name="sky" id="sky-${s.id}" value="${s.id}" aria-label="${s.name}"><i style="background:${s.dot}"></i></label>`).join(''));
 $('#names').innerHTML = '<span></span>'.repeat(N); $('#coming').innerHTML = '<span></span>'.repeat(8);
 const nameTags = [...document.querySelectorAll('#names span')], comingTags = [...document.querySelectorAll('#coming span')];
 
@@ -49,13 +48,13 @@ function play(piece) {
   $('#play-' + piece.id).setAttribute('aria-pressed', 'true');
   recent = piece; $('#edit').hidden = false; $('#edit').textContent = 'Edit ' + piece.mood;
   $('#title').textContent = piece.mood; $('#how').textContent = piece.about;
-  if (skyChoice === 'auto' || piece.ownSky) setSky(piece.sky); else setSky(skyChoice);
+  if (piece.ownSky) setSky(piece.sky); else setSky(skyChoice);
 }
 function halt(fade) {
   if (!live) return;
   live.session.stop(fade); live.playing = false;
   $('#play-' + live.piece.id)?.setAttribute('aria-pressed', 'false');
-  live = null; if (skyChoice !== 'auto') setSky(skyChoice);
+  live = null; setSky(skyChoice);
   $('#title').textContent = 'Glass chords'; $('#how').textContent = HINT; $('#chord').textContent = '';
 }
 setInterval(() => { if (live) live.session.scheduleTo(engine.ctx.currentTime + 3); }, 250);
@@ -76,13 +75,27 @@ function setSky(id) {
   if (next === sky) return;
   oldSky = sky; sky = next; skyMix = oldSky ? 0 : 1;
 }
+// The colour picker behind the rainbow dot.
+let palette = PALETTES.find(p => p.id === store.get('palette')) || PALETTES[0];
+const linear = p => p.c.flatMap(rgb).map(x => x * 1.05), inks = Float32Array.from(linear(palette)); let rainbow = palette.multi ? 1 : 0;
+const picker = $('#palette');
+picker.innerHTML = PALETTES.map(p => `<button type="button" id="palette-${p.id}" aria-pressed="false"><i style="background-image:${p.multi ? 'linear-gradient(110deg,#ff5f7a,#ffb54a,#f6e55f,#3fe0a0,#4fb8ff,#8a6bff,#ff5fc8,#ff5f7a)' : `linear-gradient(110deg,${[...p.c, p.c[0]].join()})`}"></i>${p.name}</button>`).join('');
+function choosePalette(p) {
+  palette = p; store.set('palette', p.id); chooseSky('gradient');
+  PALETTES.forEach(q => $('#palette-' + q.id).setAttribute('aria-pressed', q === p));
+}
+PALETTES.forEach(p => $('#palette-' + p.id).addEventListener('click', () => choosePalette(p)));
+function showPicker(on) { picker.hidden = !on; $('#sky-gradient').setAttribute('aria-expanded', on); }
+$('#sky-gradient').addEventListener('click', () => { showPicker(picker.hidden); choosePalette(palette); });
+document.addEventListener('pointerdown', e => { if (!picker.hidden && !picker.contains(e.target) && !e.target.closest('#sky-gradient')) showPicker(false); });
+addEventListener('keydown', e => { if (e.key === 'Escape' && !picker.hidden) { e.stopImmediatePropagation(); showPicker(false); $('#sky-gradient').focus(); } }, true);
 function chooseSky(id) {
   skyChoice = id; store.set('sky', id);
   $('#sky-' + id).checked = true;
-  $('#skyName').textContent = id === 'auto' ? 'Match the mood' : SKIES.find(s => s.id === id).name;
-  setSky(id === 'auto' ? (live ? live.piece.sky : 'nebula') : id);
+  $('#skyName').textContent = id === 'gradient' ? palette.name : SKIES.find(s => s.id === id).name;
+  setSky(id);
 }
-$('#skies').addEventListener('change', e => chooseSky(e.target.value));
+$('#skies').addEventListener('change', e => { chooseSky(e.target.value); if (e.target.value !== 'gradient') showPicker(false); });
 const saved = store.get('sky');
 chooseSky(saved && document.getElementById('sky-' + saved) ? saved : 'nebula');
 
@@ -419,6 +432,7 @@ function step(dt) {
     v.end ??= v.now; v.now += dt; v.alpha -= dt * 0.55; if (v.alpha <= 0) visuals.splice(i, 1);
   }
   speed = mix(speed, live ? 1 : 0.45, 1 - Math.exp(-dt * 0.9)); travel += dt * (speed + energy * 0.5) * move;
+  { const k = 1 - Math.exp(-dt * 2.6), to = linear(palette); inks.forEach((x, i) => inks[i] = mix(x, to[i], k)); rainbow = mix(rainbow, palette.multi ? 1 : 0, k); }
   if (skyMix < 1) { skyMix = Math.min(1, skyMix + dt / 1.6); if (skyMix === 1) oldSky = null; }
   panes.forEach(p => {
     const goal = p.down ? 0.955 : p.over && p.piece ? 1.035 : 1, k = calm.matches ? 60 : 1;
@@ -436,7 +450,7 @@ function step(dt) {
   draw(dt);
 }
 function pass(prog, to) { gl.bindFramebuffer(gl.FRAMEBUFFER, to ? to.fb : null); const w = to ? to.w : canvas.width, h = to ? to.h : canvas.height; gl.viewport(0, 0, w, h); gl.useProgram(prog.p); if (prog.u.Q) gl.uniform2f(prog.u.Q, w, h); if (prog.u.R) gl.uniform2f(prog.u.R, W, H); return prog.u; }
-const skyUniforms = u => { gl.uniform1f(u.T, travel); gl.uniform1f(u.t, time); gl.uniform1f(u.E, energy); };
+const skyUniforms = u => { gl.uniform1f(u.T, travel); gl.uniform1f(u.t, time); gl.uniform1f(u.E, energy); if (u['pal[0]']) { gl.uniform3fv(u['pal[0]'], inks); gl.uniform1f(u.multi, rainbow); } };
 function drawSky(s, soft, alpha) {
   const pr = skyPrograms(s);
   gl.disable(gl.BLEND); let u = pass(pr.soft, soft); skyUniforms(u); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
