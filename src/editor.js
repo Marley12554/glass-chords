@@ -11,91 +11,152 @@ let saving = true;
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(tracks)); saving = true; } catch { saving = false; } };
 const copy = x => JSON.parse(JSON.stringify(x));
 
-// A saved track, turned into something the player understands.
+// A saved track, turned into something the player understands. A changed built-in keeps its own colours, sky and line.
 function toPiece(t) {
-  return prepare({ id: t.id, mood: t.name, line: 'Made by you', about: 'Your own track, saved on this device', own: true, sky: t.sky || 'nebula', ownSky: t.sky === 'desert', beat: 60 / t.bpm, glide: t.glide ?? 0.4, vib: t.vib || [5.5, 28], lead: 2, wet: t.wet ?? 0.34, gain: t.gain ?? 1, colors: COLORS, steps: t.steps });
+  const from = ORIGINAL.get(t.id);
+  return prepare({ id: t.id, mood: t.name, line: from ? from.line : 'Made by you', about: from ? 'Your version, saved on this device' : 'Your own track, saved on this device', own: !from, sky: t.sky || 'nebula', ownSky: from ? from.ownSky : t.sky === 'desert', beat: 60 / t.bpm, glide: t.glide ?? 0.4, vib: t.vib || [5.5, 28], lead: from ? from.lead : 2, wet: t.wet ?? 0.34, gain: t.gain ?? 1, colors: from ? from.colors : COLORS, steps: t.steps });
 }
+const ORIGINAL = new Map(PIECES.map(p => [p.id, { ...p }])); // the built-in tracks as they shipped
+const fromPiece = p => ({ id: p.id, name: p.mood, bpm: 60 / p.beat, sky: p.sky, glide: p.glide, vib: p.vib, wet: p.wet, gain: p.gain, steps: p.chords.map(c => ({ d: +(c.d / p.beat).toFixed(3), n: [...c.notes], ...(c.again ? { again: [...c.again] } : {}) })) });
+const trackOf = id => copy(tracks.find(t => t.id === id) || fromPiece(ORIGINAL.get(id)));
 const valid = t => t && t.id && Array.isArray(t.steps) && t.steps.length && t.steps.every(s => s.d > 0 && Array.isArray(s.n) && s.n.length === 4);
-tracks = tracks.filter(valid); tracks.forEach(t => app.addPiece(toPiece(t)));
+// What a track sounds like and is called, for telling whether anything really changed.
+const mark = t => JSON.stringify([t.name, +t.bpm.toFixed(3), t.steps.map(s => [+s.d.toFixed(3), s.n, s.again?.some(Boolean) ? s.again : 0])]);
+tracks = tracks.filter(valid); tracks.forEach(t => app.setPiece(toPiece(t)));
 
 const E = $('#editor'), roll = $('#roll'), svg = $('#rollart');
-let draft = null, isNew = false, touched = false, at = 0, who = 3, undo = [], session = null, sessionPiece = null, drag = null, span = [40, 80], raf = 0, held = null;
+let draft = null, base = '', at = 0, who = 3, undo = [], session = null, sessionPiece = null, held = null, raf = 0;
+let pos = 0;               // where the bar is, in beats from the start
+let cam = 0, camTo = null; // how far the roll is scrolled, and where it is gliding to
+let hand = null, fling = 0, letGo = 0, span = null;
 const step = () => draft.steps[at];
-const NS = 'http://www.w3.org/2000/svg';
 
-function open(source) {
-  app.halt(0.5);
-  const mine = source && tracks.find(t => t.id === source.id);
-  if (mine) draft = copy(mine);
-  else if (source) draft = { id: 'my-' + Date.now().toString(36), name: 'My ' + source.mood, bpm: Math.round(60 / source.beat), sky: source.sky, glide: source.glide, vib: source.vib, wet: source.wet, gain: source.gain, steps: source.chords.map(c => ({ d: +(c.d / source.beat).toFixed(3), n: [...c.notes] })) };
-  else draft = { id: 'my-' + Date.now().toString(36), name: 'My track ' + (tracks.length + 1), bpm: 66, steps: [1, 2, 3, 4].map(() => ({ d: 4, n: [50, 57, 65, 74] })) };
-  isNew = !mine; touched = !source; undo = []; at = 0; who = 3;
-  $('#saved').textContent = mine || !source ? 'Saved on this device' : 'Saves once you change it';
-  app.setEditing(true); E.hidden = false; $('#trackname').value = draft.name; $('#speed').value = draft.bpm;
-  fit(); draw(); roll.scrollLeft = 0; svg.focus({ preventScroll: true });
+const DRAFT = 'glass-chords-draft'; // unsaved work, so a phone closing the app mid-edit loses nothing
+const newId = () => 'my-' + Date.now().toString(36);
+const changed = () => mark(draft) !== base;
+function open(track, was = mark(track), isNew = false) {
+  app.halt(0.5); draft = track; base = was;
+  undo = []; at = 0; who = 3; pos = cam = fling = 0; camTo = null; span = null; draft.isNew = isNew;
+  E.hidden = false; app.setEditing(true, [...E.querySelectorAll('[data-pane]')]);
+  $('#trackname').value = draft.name; showSpeed(); draw(); status(); svg.focus({ preventScroll: true });
+  cancelAnimationFrame(raf); last = 0; raf = requestAnimationFrame(tick);
 }
+const startNew = () => open({ id: newId(), name: 'My track', bpm: 66, steps: [1, 2, 3, 4].map(() => ({ d: 4, n: [50, 57, 65, 74] })) }, undefined, true);
 function close() {
-  stop(); hush();
-  if (touched) { keep(); app.addPiece(toPiece(draft)); }
+  stop(); held?.hush(); cancelAnimationFrame(raf); hand = null;
+  try { localStorage.removeItem(DRAFT); } catch {}
   E.hidden = true; app.setEditing(false); draft = null;
 }
-function keep() {
-  const i = tracks.findIndex(t => t.id === draft.id);
-  if (i < 0) tracks.push(copy(draft)); else tracks[i] = copy(draft);
-  save(); $('#saved').textContent = saving ? 'Saved on this device' : 'This browser won’t save tracks';
+async function cancel() {
+  if (changed() && !await ask('Discard your changes?', draft.isNew ? `“${draft.name}” won’t be kept.` : `“${draft.name}” will go back to how it was before you opened it.`, 'Discard', 'Keep editing')) return;
+  if (draft) close();
 }
+async function store() {
+  const { isNew, ...t } = copy(draft);
+  if (isNew || changed()) {
+    const before = tracks, first = ORIGINAL.get(t.id), plain = first && mark(t) === mark(fromPiece(first));
+    tracks = plain ? tracks.filter(q => q.id !== t.id) : tracks.some(q => q.id === t.id) ? tracks.map(q => q.id === t.id ? t : q) : [...tracks, t];
+    save(); if (!saving) { tracks = before; ask('Couldn’t save', 'This browser isn’t letting the app store anything. Copy the track as text to keep it.', 'OK'); return; }
+    app.setPiece(plain ? { ...first } : toPiece(t));
+  }
+  close();
+}
+function status() {
+  const now = changed(); $('#saved').textContent = now ? 'Not saved yet' : draft.isNew ? 'New track' : 'No changes';
+  try { if (now) localStorage.setItem(DRAFT, JSON.stringify({ draft, base })); else localStorage.removeItem(DRAFT); } catch {}
+}
+// One small dialog for every "are you sure".
+function ask(title, text, yes, no) {
+  const box = $('#ask'); $('#asktitle').textContent = title; $('#asktext').textContent = text; $('#yes').textContent = yes; $('#no').textContent = no || ''; $('#no').hidden = !no;
+  box.returnValue = ''; box.showModal(); (no ? $('#no') : $('#yes')).focus();
+  return new Promise(done => box.addEventListener('close', () => done(box.returnValue === 'yes'), { once: true }));
+}
+$('#ask').addEventListener('keydown', e => e.stopPropagation());
+$('#yes').addEventListener('click', () => $('#ask').close('yes')); $('#no').addEventListener('click', () => $('#ask').close(''));
 // Every change goes through here: remember the old version, change, save, redraw, and keep the music going.
 function change(fn, before = copy(draft)) {
   undo.push(before); if (undo.length > 100) undo.shift();
-  fn?.(); touched = true; at = clamp(at, 0, draft.steps.length - 1); keep(); fit(); draw();
-  if (session) start(playhead());
+  const seen = X[at] - cam; fn?.(); settle(seen);
 }
-function back() { if (!undo.length) return; draft = undo.pop(); at = clamp(at, 0, draft.steps.length - 1); $('#trackname').value = draft.name; $('#speed').value = draft.bpm; keep(); fit(); draw(); if (session) start(playhead()); }
+function back() { if (!undo.length) return; const seen = X[at] - cam; draft = undo.pop(); $('#trackname').value = draft.name; showSpeed(); settle(seen); }
+function settle(seen) {
+  at = clamp(at, 0, draft.steps.length - 1); status(); draw();
+  if (!session) cam = clamp(X[at] - seen, 0, camMax()); // the chord you are working on stays under your eyes
+  pos = Math.min(pos, beats()); show(at); if (session) start(pos);
+}
+const showSpeed = () => { $('#speed').value = draft.bpm; $('#bpm').textContent = Math.round(draft.bpm); };
 
-// ---------- Drawing the singers ----------
-const width = s => Math.max(46, 12 + s.d * 21);
-let xs = [], total = 0, hgt = 300;
-const TOP = 34, BOTTOM = 14;
-const yOf = n => TOP + (span[1] - n) / (span[1] - span[0]) * (hgt - TOP - BOTTOM);
-function fit() { // leave room to drag above and below what is there
-  const all = draft.steps.flatMap(s => s.n).filter(n => n !== null), lo = Math.min(...all, 60), hi = Math.max(...all, 60);
-  span = [Math.max(LOW, lo - 4), Math.min(HIGH, hi + 5)];
+// ---------- Drawing ----------
+const RULER = 34, FOOT = 20;
+let X = [0], ppb = 24, wide = 300, hgt = 300; // X: left edge of each step. ppb: pixels per beat, the same everywhere, so scrolling is even
+const beats = () => draft.steps.reduce((a, s) => a + s.d, 0);
+const xOf = b => 18 + b * ppb, beatAt = x => clamp((x - 18) / ppb, 0, beats()), stepAt = b => { let i = 0, t = 0; while (i < draft.steps.length - 1 && b >= t + draft.steps[i].d - 1e-6) t += draft.steps[i++].d; return i; };
+const startOf = i => draft.steps.slice(0, i).reduce((a, s) => a + s.d, 0);
+const yOf = n => RULER + 16 + (span[1] - n) * per(), per = () => (hgt - RULER - FOOT - 32) / (span[1] - span[0]);
+const camMax = () => Math.max(0, X.at(-1) + 84 - wide);
+const f1 = x => x.toFixed(1);
+// The line one singer draws: flat while holding, a ripple when about to move, then a smooth slide.
+function lineOf(v) {
+  let d = '';
+  draft.steps.forEach((s, i) => {
+    const n = s.n[v]; if (n === null) return;
+    const xa = X[i], xb = X[i + 1], w = xb - xa, y = yOf(n), prev = i ? draft.steps[i - 1].n[v] : null, next = draft.steps[i + 1], joins = prev !== null && !(prev === n && s.again?.[v]);
+    if (!joins) d += `M${f1(xa + 7)} ${f1(y)}`;
+    const m = next ? next.n[v] : null, moves = m !== null && m !== n;
+    if (moves) {
+      const slide = Math.min(20, w * 0.36), from = prev === n ? xa + 24 : xa + Math.max(24, w * 0.48), to = xb - slide;
+      if (to - from > 14) { d += `L${f1(from)} ${f1(y)}`; for (let x = from + 1.5; x <= to; x += 1.5) d += `L${f1(x)} ${f1(y + 2.8 * Math.min(1, (x - from) / 14, (to - x) / 6) * Math.sin((x - from) * 0.55))}`; }
+      d += `L${f1(to)} ${f1(y)}C${f1(xb - slide * 0.45)} ${f1(y)} ${f1(xb - slide * 0.55)} ${f1(yOf(m))} ${f1(xb)} ${f1(yOf(m))}`;
+    } else d += `L${f1(m === null || next.again?.[v] ? xb - 7 : xb)} ${f1(y)}`;
+  });
+  return d;
 }
 function draw() {
-  hgt = Math.max(180, roll.clientHeight - 2); xs = []; total = 0;
-  draft.steps.forEach(s => { xs.push(total); total += width(s); });
-  const W = total + 64, out = [];
-  for (let n = Math.ceil(span[0]); n <= span[1]; n++) out.push(`<line x1="0" x2="${W}" y1="${yOf(n)}" y2="${yOf(n)}" stroke="#fff" stroke-opacity="${pc(n) === 0 ? 0.2 : 0.055}"/>`);
-  draft.steps.forEach((s, i) => {
-    const c = nameChord(s.n), x = xs[i], w = width(s), prev = i ? nameChord(draft.steps[i - 1].n).name : '';
-    out.push(`<rect x="${x + 1}" y="1" width="${w - 2}" height="${hgt - 2}" rx="12" fill="#fff" fill-opacity="${i === at ? 0.13 : 0}"/><line x1="${x}" x2="${x}" y1="26" y2="${hgt - 6}" stroke="#fff" stroke-opacity=".13"/>`);
-    if (c.name !== prev) out.push(`<text x="${x + 9}" y="20" fill="#fff" fill-opacity="${i === at ? 1 : 0.72}" font-size="14" font-weight="600">${c.name}</text>`);
-  });
-  for (let v = 0; v < 4; v++) {
-    let d = '';
-    draft.steps.forEach((s, i) => {
-      const n = s.n[v], x = xs[i], w = width(s), next = draft.steps[i + 1]; if (n === null) return;
-      const y = yOf(n), from = i && draft.steps[i - 1].n[v] !== null && !s.again?.[v], a = from ? x : x + 5, slide = next && next.n[v] !== null && next.n[v] !== n && !next.again?.[v];
-      d += (from ? 'L' : 'M') + a + ' ' + y + 'L' + (slide ? x + w - Math.min(14, w * 0.3) : x + w - (next && next.n[v] !== null && !next.again?.[v] ? 0 : 5)) + ' ' + y;
-    });
-    out.push(`<path d="${d}" fill="none" stroke="${COLORS[v]}" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" stroke-opacity=".8"/>`);
+  wide = roll.clientWidth; hgt = Math.max(170, roll.clientHeight);
+  ppb = clamp(44 / Math.min(...draft.steps.map(s => s.d)), 24, 64);
+  X = [18]; draft.steps.forEach(s => X.push(X.at(-1) + s.d * ppb));
+  const all = draft.steps.flatMap(s => s.n).filter(n => n !== null), lo = Math.min(...all, 60) - 3, hi = Math.max(...all, 60) + 4;
+  span = span ? [Math.min(span[0], Math.max(LOW, lo)), Math.max(span[1], Math.min(HIGH, hi))] : [Math.max(LOW, lo), Math.min(HIGH, hi)];
+  const end = X.at(-1), rows = [], out = [];
+  for (let n = Math.ceil(span[0]); n <= span[1]; n++) {
+    if ([1, 3, 6, 8, 10].includes(pc(n))) rows.push(`<rect x="0" width="${wide}" y="${f1(yOf(n) - per() / 2)}" height="${f1(per())}" fill="#fff" fill-opacity=".028"/>`);
+    if (pc(n) === 0) rows.push(`<line x1="0" x2="${wide}" y1="${f1(yOf(n))}" y2="${f1(yOf(n))}" stroke="#fff" stroke-opacity=".13"/>`);
   }
+  let t = 0, shown = '';
   draft.steps.forEach((s, i) => {
-    const names = nameChord(s.n).names;
+    const x = X[i], w = X[i + 1] - x, c = nameChord(s.n);
+    if (i === at) out.push(`<rect x="${f1(x + 1)}" y="${RULER}" width="${f1(w - 2)}" height="${hgt - RULER - FOOT}" rx="14" fill="url(#pick)" stroke="#fff" stroke-opacity=".28"/>`);
+    else if (i) out.push(`<line x1="${f1(x)}" x2="${f1(x)}" y1="${RULER + 6}" y2="${hgt - FOOT - 6}" stroke="#fff" stroke-opacity=".10"/>`);
+    for (let b = 0; b < s.d; b++) out.push(`<line x1="${f1(x + b * ppb)}" x2="${f1(x + b * ppb)}" y1="${RULER - (b ? 5 : 9)}" y2="${RULER - 1}" stroke="#fff" stroke-opacity="${b ? 0.28 : 0.6}"/>`);
+    if (c.name !== shown) out.push(`<text x="${f1(x + 12)}" y="20" fill="#fff" fill-opacity="${i === at ? 1 : 0.72}" font-size="14" font-weight="600">${c.name}</text>`);
+    shown = c.name; t += s.d;
+  });
+  for (let v = 0; v < 4; v++) { const d = lineOf(v); if (d) out.push(`<g fill="none" stroke="${COLORS[v]}" stroke-linecap="round" stroke-linejoin="round"><path d="${d}" stroke-width="15" stroke-opacity=".10"/><path d="${d}" stroke-width="8" stroke-opacity=".20"/><path d="${d}" stroke-width="3.2"/></g>`); }
+  draft.steps.forEach((s, i) => {
+    const names = nameChord(s.n).names, cx = f1(X[i] + 14);
     s.n.forEach((n, v) => {
-      const cx = xs[i] + 20, on = i === at && v === who;
-      if (n === null) { if (on) out.push(`<circle cx="${cx}" cy="${hgt - 22}" r="12" fill="none" stroke="${COLORS[v]}" stroke-width="2" stroke-dasharray="3 4"/>`); return; }
-      out.push(`${on ? `<circle cx="${cx}" cy="${yOf(n)}" r="19" fill="${COLORS[v]}" fill-opacity=".28" stroke="#fff" stroke-width="2"/>` : ''}<circle cx="${cx}" cy="${yOf(n)}" r="13.5" fill="${COLORS[v]}"/><text x="${cx}" y="${yOf(n) + 4.5}" text-anchor="middle" font-size="12.5" font-weight="600" fill="#1a1030">${names[v]}</text>`);
+      const on = i === at && v === who, y = f1(n === null ? hgt - FOOT - 18 : yOf(n));
+      if (n === null) { if (on) out.push(`<circle cx="${cx}" cy="${y}" r="12" fill="none" stroke="${COLORS[v]}" stroke-width="2" stroke-dasharray="3 4.5"/>`); return; }
+      if (on) out.push(`<circle cx="${cx}" cy="${y}" r="23" fill="${COLORS[v]}" fill-opacity=".22"/><circle cx="${cx}" cy="${y}" r="17.5" fill="none" stroke="#fff" stroke-width="2.2"/>`);
+      out.push(`<circle class="dot" data-i="${i}" data-v="${v}" cx="${cx}" cy="${y}" r="13.5" fill="url(#ball${v})"/><text x="${cx}" y="${f1(+y + 4.4)}" text-anchor="middle" font-size="12.5" font-weight="700" fill="#1b1033">${names[v]}</text>`);
     });
   });
-  out.push(`<g id="addstep"><rect x="${total + 10}" y="30" width="44" height="${hgt - 44}" rx="14" fill="#fff" fill-opacity=".1" stroke="#fff" stroke-opacity=".3"/><path d="M${total + 32} ${hgt / 2 - 6}v20M${total + 22} ${hgt / 2 + 4}h20" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/></g><line id="ph" x1="0" x2="0" y1="26" y2="${hgt - 6}" stroke="#fff" stroke-width="2" visibility="hidden"/>`);
-  svg.setAttribute('width', W); svg.setAttribute('height', hgt); svg.innerHTML = out.join('');
-  read(at);
+  out.push(`<rect x="${f1(end + 14)}" y="${RULER + 6}" width="46" height="${hgt - RULER - FOOT - 12}" rx="16" fill="url(#pick)" stroke="#fff" stroke-opacity=".22"/><path d="M${f1(end + 37)} ${hgt / 2 - 3}v20m-10-10h20" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/>`);
+  const foot = hgt - 4;
+  svg.setAttribute('width', wide); svg.setAttribute('height', hgt);
+  svg.innerHTML = `<defs><linearGradient id="pick" x2="0" y2="1"><stop stop-color="#fff" stop-opacity=".20"/><stop offset=".5" stop-color="#fff" stop-opacity=".07"/><stop offset="1" stop-color="#fff" stop-opacity=".13"/></linearGradient>${COLORS.map((c, v) => `<radialGradient id="ball${v}" cx=".36" cy=".26" r=".85"><stop stop-color="#fff"/><stop offset=".38" stop-color="${c}"/><stop offset="1" stop-color="${['#b8435a', '#c06a1c', '#c99a1f', '#d9b98e'][v]}"/></radialGradient>`).join('')}</defs>
+<g>${rows.join('')}</g><line x1="0" x2="${wide}" y1="${RULER}" y2="${RULER}" stroke="#fff" stroke-opacity=".16"/><g id="cam">${out.join('')}
+<g id="bar2"><path d="M0 14V${foot - 12}" stroke="#fff" stroke-width="9" stroke-opacity=".16" stroke-linecap="round"/><path d="M0 12V${foot - 10}" stroke="#fff" stroke-width="2.2"/><path d="M-8 4H8L0 16Z M-8 ${foot}H8L0 ${foot - 12}Z" fill="#fff" stroke="#fff" stroke-width="3" stroke-linejoin="round"/></g></g>`;
+  place(); if (!session) read(at); labels();
+}
+function place() { $('#cam')?.setAttribute('transform', `translate(${(-cam).toFixed(2)} 0)`); $('#bar2')?.setAttribute('transform', `translate(${xOf(pos).toFixed(2)} 0)`); }
+function labels() {
   const n = step().n[who], prev = at ? draft.steps[at - 1].n[who] : null, same = n !== null && prev === n;
-  $('#who').textContent = WHO[who]; $('#who').style.color = COLORS[who]; $('#whatnote').textContent = n === null ? 'silent' : nameChord(step().n).names[who];
-  $('#mute').textContent = n === null ? 'Bring back' : 'Silence'; $('#up').disabled = n === null || n >= HIGH; $('#down').disabled = n === null || n <= LOW;
+  $('#who').style.background = `radial-gradient(circle at 36% 26%,#fff,${COLORS[who]} 42%)`; $('#whatnote').textContent = `${WHO[who]} ${n === null ? 'off' : nameChord(step().n).names[who]}`;
+  $('#mute span').textContent = n === null ? 'Bring back' : 'Silence'; $('#up').disabled = n === null || n >= HIGH; $('#down').disabled = n === null || n <= LOW;
   $('#again').disabled = !same; $('#again').setAttribute('aria-pressed', !!(same && step().again?.[who]));
-  $('#beats').textContent = +step().d.toFixed(2); $('#shorter').disabled = step().d <= 0.5; $('#longer').disabled = step().d >= 16; $('#split').disabled = step().d < 1; $('#remove').disabled = draft.steps.length < 2; $('#undo').disabled = !undo.length;
+  const d = +step().d.toFixed(2); $('#beats b').textContent = d; $('#beats span').textContent = d === 1 ? 'beat' : 'beats';
+  $('#shorter').disabled = step().d <= 0.5; $('#longer').disabled = step().d >= 16; $('#split').disabled = step().d < 1; $('#remove').disabled = draft.steps.length < 2; $('#undo').disabled = !undo.length;
 }
 // The big chord name, plus who is grinding against whom.
 function read(i) {
@@ -110,104 +171,166 @@ function read(i) {
   $('#rub').textContent = rubs.length ? rubs[0][0] : 'No clashes'; $('#rub').className = rubs.length ? rubs[0][1] ? 'hard' : 'gentle' : '';
 }
 
-// ---------- Hearing a chord while dragging ----------
-class Hold {
+
+// ---------- Hearing the one note you are moving ----------
+class Solo {
   constructor(engine) {
-    const ctx = engine.ctx, g = v => { const n = ctx.createGain(); n.gain.value = v; return n; }, lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3600; this.ctx = ctx;
-    this.out = g(0); lp.connect(g(0.36)).connect(this.out); this.out.connect(engine.dry); this.out.connect(g(0.22)).connect(engine.wet);
-    this.pipes = WHO.map(() => { const o = ctx.createOscillator(), e = g(0); o.setPeriodicWave(engine.pipe); o.connect(e).connect(lp); o.start(); return { o, e }; });
+    const ctx = this.ctx = engine.ctx, g = v => { const n = ctx.createGain(); n.gain.value = v; return n; }, lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3600;
+    this.out = g(0); this.o = ctx.createOscillator(); this.o.setPeriodicWave(engine.pipe); this.o.connect(lp).connect(g(0.42)).connect(this.out); this.out.connect(engine.dry); this.out.connect(g(0.2)).connect(engine.wet); this.o.start();
   }
-  sing(notes) {
-    const now = this.ctx.currentTime; clearTimeout(this.timer);
-    this.pipes.forEach((p, v) => { p.e.gain.setTargetAtTime(notes[v] === null ? 0 : 1, now, 0.02); if (notes[v] !== null) p.o.frequency.setTargetAtTime(hz(notes[v] - 12), now, 0.012); });
-    this.out.gain.setTargetAtTime(0.8, now, 0.02);
-  }
-  rest(after = 700) { clearTimeout(this.timer); this.timer = setTimeout(() => this.out.gain.setTargetAtTime(0, this.ctx.currentTime, 0.12), after); }
+  sing(n) { const now = this.ctx.currentTime; clearTimeout(this.timer); this.o.frequency.setTargetAtTime(hz(n - 12), now, 0.008); this.out.gain.setTargetAtTime(0.9, now, 0.015); this.timer = setTimeout(() => this.hush(), 650); }
+  hush() { clearTimeout(this.timer); this.out.gain.setTargetAtTime(0, this.ctx.currentTime, 0.1); }
 }
-function sing(brief) { if (session) return; held ||= new Hold(app.engine()); held.sing(step().n); if (brief) held.rest(); }
-function hush() { held?.rest(0); }
+function solo() { const n = step().n[who]; if (session || n === null) return; app.engine().ctx.resume(); (held ||= new Solo(app.engine())).sing(n); }
 
 // ---------- Playing ----------
 function playhead() { const c = app.engine().ctx; return Math.max(0, (c.currentTime - (c.outputLatency || c.baseLatency || 0) - session.t0) % sessionPiece.length); }
 function start(from = 0) {
-  if (session) session.stop(0.12); else hush();
-  sessionPiece = toPiece(draft); const ctx = app.engine().ctx, now = ctx.currentTime;
-  if (from >= sessionPiece.chords.at(-1).t + sessionPiece.chords.at(-1).d) from = 0;
-  session = app.engine().play(sessionPiece, now + 0.06 - from); session.scheduleTo(now + 3);
-  const g = session.out.gain; g.setValueAtTime(0, now); g.linearRampToValueAtTime(sessionPiece.gain, now + 0.1);
-  $('#playdraft').setAttribute('aria-pressed', 'true'); $('#playdraft').setAttribute('aria-label', 'Stop'); cancelAnimationFrame(raf); raf = requestAnimationFrame(follow);
+  if (session) session.stop(0.1); else held?.hush();
+  sessionPiece = toPiece(draft); const ctx = app.engine().ctx; ctx.resume(); const now = ctx.currentTime; if (from >= beats() - 0.05) from = 0;
+  pos = from; session = app.engine().play(sessionPiece, now + 0.05 - from * 60 / draft.bpm); session.scheduleTo(now + 3);
+  const g = session.out.gain; g.setValueAtTime(0, now); g.linearRampToValueAtTime(sessionPiece.gain, now + 0.08);
+  $('#playdraft').setAttribute('aria-pressed', 'true'); $('#playdraft').setAttribute('aria-label', 'Pause');
 }
-function stop() { if (!session) return; session.stop(0.6); session = null; cancelAnimationFrame(raf); $('#playdraft').setAttribute('aria-pressed', 'false'); $('#playdraft').setAttribute('aria-label', 'Play from the selected chord'); $('#ph')?.setAttribute('visibility', 'hidden'); if (draft) read(at); }
-let lastRead = -1;
-function follow() {
-  if (!session) return; raf = requestAnimationFrame(follow);
-  const t = playhead(), i = chordAt(sessionPiece, t), c = sessionPiece.chords[i], x = xs[i] + clamp((t - c.t) / c.d, 0, 1) * width(draft.steps[i]), ph = $('#ph');
-  ph.setAttribute('visibility', 'visible'); ph.setAttribute('transform', `translate(${x} 0)`);
-  if (i !== lastRead) { lastRead = i; read(i); }
-  if (!drag && (x < roll.scrollLeft + 30 || x > roll.scrollLeft + roll.clientWidth * 0.75)) roll.scrollLeft = x - roll.clientWidth * 0.3;
-}
+function stop(fade = 0.4) { if (!session) return; session.stop(fade); session = null; $('#playdraft').setAttribute('aria-pressed', 'false'); $('#playdraft').setAttribute('aria-label', 'Play from the bar'); if (draft) read(at); }
 setInterval(() => session?.scheduleTo(app.engine().ctx.currentTime + 3), 250);
+// Runs every frame: the bar follows the music, and the roll follows the bar.
+let last = 0, lastRead = -1;
+function tick(ms) {
+  if (!draft) return; raf = requestAnimationFrame(tick);
+  const dt = Math.min(0.05, (ms - last) / 1000 || 0.016); last = ms;
+  if (session && hand?.kind !== 'bar') {
+    pos = Math.min(beats(), playhead() * draft.bpm / 60); const i = stepAt(pos); if (i !== lastRead) { lastRead = i; read(i); }
+    if (!hand && !fling && ms - letGo > 900) { const want = clamp(xOf(pos) - wide * 0.38, 0, camMax()), gap = want - cam; cam += Math.abs(gap) < 1.5 ? gap : gap * (1 - Math.exp(-dt * 7)); }
+  } else lastRead = -1;
+  if (hand?.kind === 'bar') { // dragging the bar into an edge keeps the roll moving under it
+    const x = hand.x, push = x < 44 ? x - 44 : x > wide - 44 ? x - wide + 44 : 0; if (push) { cam = clamp(cam + push * dt * 9, 0, camMax()); pos = beatAt(x + cam - hand.grab); peek(); }
+  }
+  if (fling) { cam = clamp(cam + fling * dt, 0, camMax()); fling *= Math.exp(-dt * 3.6); letGo = ms; if (Math.abs(fling) < 12 || cam === 0 || cam === camMax()) fling = 0; }
+  if (camTo !== null && !hand) { cam += (camTo - cam) * (1 - Math.exp(-dt * 11)); if (Math.abs(camTo - cam) < 0.5) { cam = camTo; camTo = null; } }
+  place();
+}
+const peek = () => { const i = stepAt(pos); if (i !== lastRead) { lastRead = i; read(i); } };
 
 // ---------- Hands ----------
+// Empty space only ever scrolls. A note moves only when the finger starts on it and goes up or down.
+// The bar is grabbed by its line, its caps, or anywhere along the ruler.
 const spot = e => { const r = svg.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
-const goto = i => { at = clamp(i, 0, draft.steps.length - 1); draw(); const x = xs[at]; if (x < roll.scrollLeft + 20) roll.scrollLeft = x - 40; else if (x + width(step()) > roll.scrollLeft + roll.clientWidth - 20) roll.scrollLeft = x + width(step()) - roll.clientWidth + 60; };
-svg.addEventListener('pointerdown', e => {
-  if (e.button) return;
-  const [x, y] = spot(e);
-  if (x > total) { drag = { add: true, x: e.clientX, y: e.clientY }; return; }
-  const i = xs.findLastIndex(q => q <= x), s = draft.steps[Math.max(0, i)]; if (!s) return;
-  at = Math.max(0, i);
-  let near = 1e9; s.n.forEach((n, v) => { const d = Math.abs((n === null ? hgt - 22 : yOf(n)) - y); if (d < near && (n !== null || v === who)) { near = d; who = v; } });
-  drag = { y: e.clientY, from: s.n[who], before: copy(draft), moved: false }; svg.setPointerCapture(e.pointerId); draw();
-});
-svg.addEventListener('pointermove', e => {
-  if (!drag || drag.add || drag.from === null) return;
-  const per = (hgt - TOP - BOTTOM) / (span[1] - span[0]), n = clamp(drag.from + Math.round((drag.y - e.clientY) / per), Math.ceil(span[0]), Math.floor(span[1]));
-  if (n === step().n[who]) return;
-  drag.moved = true; step().n[who] = n; draw(); sing();
-});
-function drop(e) {
-  const d = drag; drag = null; if (!d || !draft) return;
-  if (d.add) { if (e.type === 'pointerup' && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 12) add(); return; }
-  if (d.moved && step().n[who] !== d.from) change(null, d.before);
-  if (e.type === 'pointerup') sing(true); else hush();
-  held?.rest();
+function show(i) { const a = X[i] - 24, b = X[i + 1] + 24; if (session) return; if (a < cam) camTo = clamp(a, 0, camMax()); else if (b > cam + wide) camTo = clamp(Math.min(a, b - wide), 0, camMax()); }
+const goto = i => { at = clamp(i, 0, draft.steps.length - 1); draw(); show(at); };
+function noteUnder(x, y, reach) {
+  let best = null, near = reach;
+  draft.steps.forEach((s, i) => s.n.forEach((n, v) => { if (n === null) return; const d = Math.hypot(X[i] + 14 - cam - x, yOf(n) - y) - (i === at && v === who ? 4 : 0); if (d < near) { near = d; best = { i, v }; } }));
+  return best;
 }
-svg.addEventListener('pointerup', drop); svg.addEventListener('pointercancel', drop);
-function add() { change(() => { const s = copy(draft.steps.at(-1)); delete s.again; draft.steps.push(s); at = draft.steps.length - 1; }); goto(at); }
-const nudge = by => { const n = step().n[who]; if (n === null) return; change(() => step().n[who] = clamp(n + by, LOW, HIGH)); sing(true); };
+svg.addEventListener('pointerdown', e => {
+  if (e.button || hand) return;
+  const [x, y] = spot(e), touch = e.pointerType !== 'mouse', bx = xOf(pos) - cam; fling = 0; camTo = null; svg.setPointerCapture(e.pointerId);
+  hand = { id: e.pointerId, kind: 'wait', x, y, x0: x, y0: y, cam0: cam, note: y > RULER ? noteUnder(x, y, touch ? 25 : 17) : null, onBar: Math.abs(x - bx) < (touch ? 18 : 10), grab: 0, trail: [[e.timeStamp, x]] };
+  if (y <= RULER) takeBar(Math.abs(x - bx) < 22 ? x - bx : 0);
+});
+function takeBar(grab) { hand.kind = 'bar'; hand.grab = grab; hand.resume = !!session; stop(0.12); pos = beatAt(hand.x + cam - grab); peek(); place(); }
+svg.addEventListener('pointermove', e => {
+  if (!hand || e.pointerId !== hand.id) return;
+  const [x, y] = spot(e), dx = x - hand.x0, dy = y - hand.y0; hand.x = x; hand.y = y;
+  if (hand.kind === 'wait') {
+    if (Math.hypot(dx, dy) < (e.pointerType === 'mouse' ? 4 : 8)) return;
+    const upright = Math.abs(dy) > Math.abs(dx) * 1.2;
+    if (hand.note && upright) { at = hand.note.i; who = hand.note.v; Object.assign(hand, { kind: 'note', y0: y, from: step().n[who], before: copy(draft) }); draw(); }
+    else if (hand.onBar && !upright) takeBar(hand.x0 - (xOf(pos) - cam));
+    else { hand.kind = 'pan'; hand.x0 = x; hand.cam0 = cam; }
+  }
+  if (hand.kind === 'pan') { cam = clamp(hand.cam0 - (x - hand.x0), 0, camMax()); hand.trail.push([e.timeStamp, x]); while (hand.trail.length > 2 && e.timeStamp - hand.trail[0][0] > 90) hand.trail.shift(); }
+  else if (hand.kind === 'bar') { pos = beatAt(x + cam - hand.grab); peek(); }
+  else if (hand.kind === 'note') {
+    const n = clamp(hand.from + Math.round((hand.y0 - y) / per()), Math.ceil(span[0]), Math.floor(span[1]));
+    if (n !== step().n[who]) { step().n[who] = n; draw(); solo(); }
+  }
+});
+function release(e) {
+  if (!hand || e.pointerId !== hand.id) return;
+  const h = hand, ok = e.type === 'pointerup'; hand = null; letGo = performance.now(); if (!draft) return;
+  if (h.kind === 'note') { if (step().n[who] !== h.from) change(null, h.before); }
+  else if (h.kind === 'bar') { if (h.resume) start(pos); else { at = stepAt(pos); draw(); } letGo = 0; }
+  else if (h.kind === 'pan') { const [t0, x0] = h.trail[0], dt = (e.timeStamp - t0) / 1000; if (ok && dt > 0.01) fling = clamp(-(h.x - x0) / dt, -3200, 3200); if (Math.abs(fling) < 60) fling = 0; }
+  else if (ok) {
+    const x = h.x + cam;
+    if (h.note) { at = h.note.i; who = h.note.v; draw(); solo(); }
+    else if (x > X.at(-1) + 8) add();
+    else { at = clamp(X.findLastIndex(q => q <= x), 0, draft.steps.length - 1); if (!session) pos = startOf(at); draw(); }
+  }
+}
+svg.addEventListener('pointerup', release); svg.addEventListener('pointercancel', release);
+roll.addEventListener('wheel', e => { e.preventDefault(); fling = 0; camTo = null; letGo = performance.now(); cam = clamp(cam + (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY), 0, camMax()); }, { passive: false });
+
+function add() { change(() => { const s = copy(draft.steps.at(-1)); delete s.again; draft.steps.push(s); at = draft.steps.length - 1; }); }
+const nudge = by => { const n = step().n[who]; if (n === null) return; change(() => step().n[who] = clamp(n + by, LOW, HIGH)); solo(); };
 const length = by => change(() => { const d = step().d; step().d = clamp(by > 0 ? (d < 1 ? 1 : Math.floor(d) + 1) : (d <= 1 ? 0.5 : Math.ceil(d) - 1), 0.5, 16); });
 const act = {
-  up: () => nudge(1), down: () => nudge(-1), shorter: () => length(-1), longer: () => length(1), undo: back, done: close,
-  mute: () => { change(() => { const s = step(); if (s.n[who] !== null) s.n[who] = null; else s.n[who] = draft.steps[at - 1]?.n[who] ?? draft.steps.find(q => q.n[who] !== null)?.n[who] ?? [50, 57, 65, 74][who]; }); sing(true); },
+  up: () => nudge(1), down: () => nudge(-1), shorter: () => length(-1), longer: () => length(1), undo: back, cancel, store,
+  mute: () => { change(() => { const s = step(); if (s.n[who] !== null) s.n[who] = null; else s.n[who] = draft.steps[at - 1]?.n[who] ?? draft.steps.find(q => q.n[who] !== null)?.n[who] ?? [50, 57, 65, 74][who]; }); solo(); },
   again: () => change(() => { const s = step(); s.again ||= [false, false, false, false]; s.again[who] = !s.again[who]; }),
   split: () => change(() => { const s = step(), half = copy(s); s.d /= 2; half.d = s.d; delete half.again; draft.steps.splice(at + 1, 0, half); at++; }),
   dupe: () => change(() => { const s = copy(step()); delete s.again; draft.steps.splice(at + 1, 0, s); at++; }),
   remove: () => change(() => draft.steps.splice(at, 1)),
-  playdraft: () => { if (session) stop(); else start(toPiece(draft).chords[at].t); },
+  playdraft: () => { if (session) stop(); else { letGo = 0; start(pos); } },
+  rewind: () => { letGo = 0; if (session) start(0); else { pos = 0; at = 0; draw(); camTo = 0; } },
   copytext: async () => {
-    const text = `${draft.name}, ${draft.bpm} beats a minute (beats, chord, pink, orange, yellow, white)\n` + draft.steps.map(s => { const c = nameChord(s.n); return [+s.d.toFixed(2), c.name.replace(/ /g, ''), ...s.n.map((n, v) => n === null ? '-' : c.names[v] + (Math.floor((n - (c.names[v].endsWith('♯') ? 1 : c.names[v].endsWith('♭') ? -1 : 0)) / 12) - 1) + (s.again?.[v] ? '*' : ''))].join(' '); }).join('\n');
+    const text = `${draft.name}, ${Math.round(draft.bpm)} beats a minute (beats, chord, pink, orange, yellow, white)\n` + draft.steps.map(s => { const c = nameChord(s.n); return [+s.d.toFixed(2), c.name.replace(/ /g, ''), ...s.n.map((n, v) => n === null ? '-' : c.names[v] + (Math.floor((n - (c.names[v].endsWith('♯') ? 1 : c.names[v].endsWith('♭') ? -1 : 0)) / 12) - 1) + (s.again?.[v] ? '*' : ''))].join(' '); }).join('\n');
     try { await navigator.clipboard.writeText(text); $('#copytext').textContent = 'Copied'; } catch { $('#copytext').textContent = 'Couldn’t copy'; }
     setTimeout(() => $('#copytext').textContent = 'Copy as text', 1600);
   },
-  scrap: () => {
-    const b = $('#scrap'); if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Really delete?'; setTimeout(() => { b.dataset.sure = ''; b.textContent = 'Delete track'; }, 2600); return; }
-    b.dataset.sure = ''; b.textContent = 'Delete track'; tracks = tracks.filter(t => t.id !== draft.id); save(); app.removePiece(draft.id); touched = false; close();
-  }
 };
 Object.keys(act).forEach(id => $('#' + id).addEventListener('click', act[id]));
 $('#trackname').addEventListener('change', e => { const name = e.target.value.trim() || 'My track'; e.target.value = name; if (name !== draft.name) change(() => draft.name = name); });
-$('#speed').addEventListener('change', e => change(() => draft.bpm = +e.target.value));
+$('#speed').addEventListener('input', e => $('#bpm').textContent = e.target.value);
+$('#speed').addEventListener('change', e => { change(() => draft.bpm = +e.target.value); showSpeed(); });
 E.addEventListener('keydown', e => {
   e.stopPropagation(); if (e.target.tagName === 'INPUT') { if (e.key === 'Enter') e.target.blur(); return; }
   const k = e.key, on = document.activeElement === svg || !document.activeElement || document.activeElement === document.body;
   if ((e.metaKey || e.ctrlKey) && k === 'z') { e.preventDefault(); back(); }
-  else if (k === 'Escape') close();
+  else if (k === 'Escape') cancel();
   else if (on && k === 'ArrowUp') { e.preventDefault(); nudge(1); } else if (on && k === 'ArrowDown') { e.preventDefault(); nudge(-1); }
   else if (on && k === 'ArrowLeft') { e.preventDefault(); goto(at - 1); } else if (on && k === 'ArrowRight') { e.preventDefault(); goto(at + 1); }
   else if (on && k === ' ') { e.preventDefault(); act.playdraft(); } else if ('1234'.includes(k)) { who = +k - 1; draw(); }
 });
-new ResizeObserver(() => { if (draft) draw(); }).observe(roll);
-$('#newtrack').addEventListener('click', () => { app.engine().ctx.resume(); open(null); });
-$('#edit').addEventListener('click', () => { app.engine().ctx.resume(); open(app.current()); });
+new ResizeObserver(() => { if (draft) { draw(); cam = clamp(cam, 0, camMax()); } }).observe(roll);
+// A small still of the editor, so the section explains itself.
+$('#demo').innerHTML = `<defs>${COLORS.map((c, v) => `<radialGradient id="toy${v}" cx=".36" cy=".26" r=".85"><stop stop-color="#fff"/><stop offset=".4" stop-color="${c}"/></radialGradient>`).join('')}</defs>` + [[118, 134, 118, 112, 118], [92, 84, 92, 84, 92], [62, 54, 44, 54, 62], [30, 30, 20, 34, 24]].map((ys, v) => {
+  const x = i => 40 + i * 140; let d = `M-60 ${ys[0]}`; ys.forEach((y, i) => d += `L${x(i) + 88} ${y}` + (i < 4 ? `C${x(i) + 116} ${y} ${x(i) + 112} ${ys[i + 1]} ${x(i + 1)} ${ys[i + 1]}` : ''));
+  return `<g fill="none" stroke="${COLORS[v]}" stroke-linecap="round"><path d="${d}" stroke-width="10" stroke-opacity=".16"/><path d="${d}" stroke-width="3"/></g>` + ys.map((y, i) => `<circle cx="${x(i)}" cy="${y}" r="${v === 3 && i === 2 ? 13 : 10}" fill="url(#toy${v})"/>`).join('');
+}).join('') + `<circle cx="320" cy="20" r="17" fill="none" stroke="#fff" stroke-width="2"/><path d="M345 13l6-7 6 7M345 27l6 7 6-7" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`;
+$('#newtrack').addEventListener('click', startNew);
+$('#edit').addEventListener('click', () => open(trackOf(app.current().id)));
+
+// ---------- The three dots on every tile ----------
+const menu = $('#menu'); let dots = null;
+function shut(focus) { if (menu.hidden) return; menu.hidden = true; dots.setAttribute('aria-expanded', 'false'); if (focus) dots.focus(); }
+document.addEventListener('click', e => {
+  const b = e.target.closest('.dots'); if (!b) return;
+  if (!menu.hidden && dots === b) return shut();
+  shut(); dots = b; const id = b.dataset.id, mine = !ORIGINAL.has(id);
+  $('#reset').hidden = mine || !tracks.some(t => t.id === id); $('#scrap').hidden = !mine;
+  menu.hidden = false; b.setAttribute('aria-expanded', 'true');
+  const r = b.getBoundingClientRect(), h = menu.offsetHeight, under = r.bottom + 6 + h < innerHeight - 12;
+  menu.style.left = clamp(r.right - menu.offsetWidth, 12, innerWidth - menu.offsetWidth - 12) + 'px'; menu.style.top = (under ? r.bottom + 6 : Math.max(12, r.top - h - 6)) + 'px';
+  if (b.matches(':focus-visible')) $('#change').focus();
+});
+document.addEventListener('pointerdown', e => { if (!menu.contains(e.target) && !e.target.closest('.dots')) shut(); });
+$('#page').addEventListener('scroll', () => shut(), { passive: true }); addEventListener('resize', () => shut());
+menu.addEventListener('keydown', e => {
+  e.stopPropagation(); if (e.key === 'Escape') return shut(true); if (e.key === 'Tab') return shut();
+  const items = [...menu.children].filter(b => !b.hidden), by = { ArrowDown: 1, ArrowUp: -1 }[e.key]; if (by) { e.preventDefault(); items[(items.indexOf(document.activeElement) + by + items.length) % items.length].focus(); }
+});
+const nameOf = id => PIECES.find(p => p.id === id).mood;
+const pick = {
+  change: id => open(trackOf(id)),
+  dupetrack: id => { const t = trackOf(id); t.id = newId(); t.name = (t.name + ' copy').slice(0, 24); open(t, undefined, true); },
+  reset: async id => { if (!await ask('Reset to the original?', `Your changes to “${nameOf(id)}” will be gone for good.`, 'Reset', 'Keep mine')) return; tracks = tracks.filter(t => t.id !== id); save(); app.setPiece({ ...ORIGINAL.get(id) }); },
+  scrap: async id => { if (!await ask('Delete this track?', `“${nameOf(id)}” will be gone for good.`, 'Delete', 'Keep it')) return; tracks = tracks.filter(t => t.id !== id); save(); app.removePiece(id); }
+};
+Object.keys(pick).forEach(k => $('#' + k).addEventListener('click', () => { const id = dots.dataset.id; shut(); pick[k](id); }));
+
+// If the app was closed in the middle of an edit, carry on from there.
+try { const kept = JSON.parse(localStorage.getItem(DRAFT)); if (kept && valid(kept.draft) && kept.base) open(kept.draft, kept.base, kept.draft.isNew); } catch {}
 }

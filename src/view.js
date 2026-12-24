@@ -13,12 +13,12 @@ function tileFor(p) {
   const li = document.createElement('li'); if (p.id === 'dune') li.className = 'wide';
   li.innerHTML = `<button type="button" id="play-${p.id}" aria-pressed="false" data-glass><span><b></b><small></small></span>
 <svg class="go" viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M7 5.2c0-1 1.1-1.6 2-1.1l10.6 6.6c.9.5.9 1.8 0 2.4L9 19.8c-.9.5-2-.1-2-1.1z"/></svg>
-<svg class="stop" viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="3.5"/></svg></button>`;
-  li.querySelector('b').textContent = p.mood; li.querySelector('small').textContent = p.line;
+<svg class="stop" viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="3.5"/></svg></button>
+<button type="button" class="dots" data-id="${p.id}" aria-haspopup="menu"><svg viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><circle cx="5" cy="12" r="2.1"/><circle cx="12" cy="12" r="2.1"/><circle cx="19" cy="12" r="2.1"/></svg></button>`;
+  li.querySelector('b').textContent = p.mood; li.querySelector('small').textContent = p.line; li.querySelector('.dots').setAttribute('aria-label', 'Options for ' + p.mood);
   return li;
 }
 PIECES.forEach(p => $('#tiles').append(tileFor(p)));
-$('#tiles').insertAdjacentHTML('beforeend', `<li class="wide" id="newitem"><button type="button" id="newtrack" data-glass><span><b>Make your own</b><small>Drag four singers and see the chord they make</small></span><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 4.5v15M4.5 12h15"/></svg></button></li>`);
 $('#skies').insertAdjacentHTML('beforeend', SKIES.map(s => `<label title="${s.name}"><input type="radio" name="sky" id="sky-${s.id}" value="${s.id}" aria-label="${s.name}"><i style="background:${s.dot}"></i></label>`).join(''));
 $('#names').innerHTML = '<span></span>'.repeat(N); $('#coming').innerHTML = '<span></span>'.repeat(8);
 const nameTags = [...document.querySelectorAll('#names span')], comingTags = [...document.querySelectorAll('#coming span')];
@@ -46,7 +46,7 @@ function play(piece) {
   live = { piece, session, now: -0.12, alpha: 1, level: 1, playing: true };
   visuals.push(live); clock = engine.ctx.currentTime; lastChord = -1;
   $('#play-' + piece.id).setAttribute('aria-pressed', 'true');
-  recent = piece; $('#edit').hidden = false; $('#edit').textContent = 'Edit ' + piece.mood;
+  recent = piece; $('#edit').hidden = false; $('#edit span').textContent = 'Edit ' + piece.mood;
   $('#title').textContent = piece.mood; $('#how').textContent = piece.about;
   if (piece.ownSky) setSky(piece.sky); else setSky(skyChoice);
 }
@@ -101,9 +101,10 @@ chooseSky(saved && document.getElementById('sky-' + saved) ? saved : 'nebula');
 
 // ---------- Glass panes: where they are, and how they spring ----------
 const pointer = { x: -999, y: -999, on: false };
+let desk = []; // the editor's own glass
 const paneFor = el => {
   const piece = PIECES.find(p => el.id === 'play-' + p.id) || null;
-  return { el, piece, stage: el.id === 'stage', x: 0, y: 0, top: 0, w: 0, h: 0, s: 1, v: 0, hover: 0, over: false, down: false, gleam: 9, dx: 0, dy: 0, play: 0, lx: -0.55, ly: -0.83 };
+  return { el, piece, stage: el.id === 'stage', ...(el.dataset.calm ? { calm: +el.dataset.calm } : {}), x: 0, y: 0, top: 0, w: 0, h: 0, s: 1, v: 0, hover: 0, over: false, down: false, gleam: 9, dx: 0, dy: 0, play: 0, lx: -0.55, ly: -0.83 };
 };
 const panes = [...document.querySelectorAll('[data-glass]')].map(paneFor);
 const page = $('#page'), list = $('#list');
@@ -136,7 +137,7 @@ function layout() {
   shape = measure();
   miniDirty = true;
 }
-new ResizeObserver(layout).observe($('#tiles')); addEventListener('resize', layout);
+new ResizeObserver(layout).observe(list); addEventListener('resize', layout);
 document.fonts?.ready.then(layout); layout();
 addEventListener('pointermove', e => { pointer.x = e.clientX; pointer.y = e.clientY; pointer.on = e.pointerType === 'mouse'; }, { passive: true });
 document.addEventListener('pointerleave', () => pointer.on = false);
@@ -161,18 +162,25 @@ panes.forEach(wire);
 // ---------- What the editor needs from here ----------
 globalThis.GlassApp = {
   engine: wake, halt, current: () => recent,
-  setEditing(on) { editing = on; page.style.visibility = on ? 'hidden' : ''; if (!on) { miniDirty = true; layout(); } },
-  addPiece(piece) {
-    piece.rgb = piece.colors.map(rgb); this.removePiece(piece.id);
-    PIECES.push(piece); const li = tileFor(piece); $('#newitem').before(li);
-    const p = paneFor(li.querySelector('button')); panes.push(p); wire(p); recent = editing ? piece : recent;
-    if (editing) { $('#edit').hidden = false; $('#edit').textContent = 'Edit ' + piece.mood; }
+  setEditing(on, glass = []) { editing = on; desk = glass.map(el => Object.assign(paneFor(el), { calm: +el.dataset.pane, sx: 1, sy: 1 })); page.style.visibility = on ? 'hidden' : ''; if (!on) { miniDirty = true; layout(); } },
+  // Adds a track, or changes one that is already here without moving its tile.
+  setPiece(piece) {
+    piece.rgb = piece.colors.map(rgb); const was = PIECES.find(p => p.id === piece.id);
+    if (was) {
+      if (live?.piece === was) halt(0.4);
+      Object.keys(was).forEach(k => delete was[k]); Object.assign(was, piece);
+      const li = $('#play-' + piece.id).closest('li'); li.querySelector('b').textContent = piece.mood; li.querySelector('small').textContent = piece.line; li.querySelector('.dots').setAttribute('aria-label', 'Options for ' + piece.mood);
+      if (recent === was) $('#edit span').textContent = 'Edit ' + piece.mood;
+    } else {
+      PIECES.push(piece); const li = tileFor(piece); $('#mine').append(li); $('#minename').hidden = false;
+      const p = paneFor(li.querySelector('button')); panes.push(p); wire(p);
+    }
     layout();
   },
   removePiece(id) {
     const i = PIECES.findIndex(p => p.id === id && p.own); if (i < 0) return;
     if (live?.piece.id === id) halt(0.4);
-    PIECES.splice(i, 1); panes.splice(panes.findIndex(p => p.piece?.id === id), 1); $('#play-' + id).closest('li').remove();
+    PIECES.splice(i, 1); panes.splice(panes.findIndex(p => p.piece?.id === id), 1); $('#play-' + id).closest('li').remove(); $('#minename').hidden = !$('#mine').children.length;
     if (recent?.id === id) { recent = null; $('#edit').hidden = true; }
     layout();
   }
@@ -332,7 +340,7 @@ let minis = [];
 const lastSound = p => p.round ? p.length : p.end + TAIL * 0.5;
 function buildMinis() {
   miniDirty = false; minis = []; vn = 0;
-  const tiles = panes.filter(p => p.piece), tile = tiles[0], top = -tile.h / 2 + 22, room = Math.floor(verts.length / 8 / 4 / 2 / (tiles.length + 1)) - 2, text = Math.max(...[...document.querySelectorAll('#tiles span')].map(s => s.offsetHeight + parseFloat(getComputedStyle(s).bottom))), h = Math.max(24, tile.h - text - 34), M = Math.min(150, room);
+  const tiles = panes.filter(p => p.piece), tile = tiles[0], top = -tile.h / 2 + 22, room = Math.floor(verts.length / 8 / 4 / 2 / (tiles.length + 1)) - 2, text = Math.max(...[...document.querySelectorAll('.tiles span')].map(s => s.offsetHeight + parseFloat(getComputedStyle(s).bottom))), h = Math.max(24, tile.h - text - 34), M = Math.min(150, room);
   PIECES.forEach(piece => {
     const strips = [], end = lastSound(piece), w = tiles.find(p => p.piece === piece).w - 34;
     for (let v = 0; v < N; v++) {
@@ -469,15 +477,17 @@ function draw(dt) {
   gl.bindTexture(gl.TEXTURE_2D, G.scene.tex); gl.generateMipmap(gl.TEXTURE_2D);
   gl.disable(gl.BLEND); gl.bindVertexArray(G.quad); pass(G.blit, null); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 
-  if (editing) return;
+  const shownPanes = editing ? desk : panes;
+  if (editing) desk.forEach(p => { const r = p.el.getBoundingClientRect(); Object.assign(p, { x: r.left + r.width / 2, top: r.top + r.height / 2, w: r.width, h: r.height, r: p.r || parseFloat(getComputedStyle(p.el).borderRadius) }); });
   gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   u = pass(G.glass, null); gl.uniform1f(u.dpr, G.dpr); gl.uniform1f(u.beat, energy);
-  panes.forEach(p => {
+  shownPanes.forEach(p => {
     const c = p.piece ? p.piece.rgb[1] : [1, 1, 1];
     gl.uniform4f(u.B, p.x + p.dx, p.top + p.dy, p.w / 2 * p.sx, p.h / 2 * p.sy); gl.uniform1f(u.rad, Math.min(p.r, p.h / 2)); gl.uniform1f(u.gleam, p.gleam); gl.uniform1f(u.hover, p.hover); gl.uniform1f(u.play, p.play);
-    gl.uniform1f(u.clipY, clipTop); gl.uniform1f(u.calm, p.stage ? 1 : 0); gl.uniform2f(u.L, p.lx, p.ly); gl.uniform2f(u.ptr, pointer.x - p.x, pointer.y - p.top); gl.uniform3f(u.tint, c[0], c[1], c[2]);
+    gl.uniform1f(u.clipY, editing ? -999 : clipTop); gl.uniform1f(u.calm, p.calm ?? (p.stage ? 1 : 0)); gl.uniform2f(u.L, p.lx, p.ly); gl.uniform2f(u.ptr, pointer.x - p.x, pointer.y - p.top); gl.uniform3f(u.tint, c[0], c[1], c[2]);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   });
+  if (editing) return;
   u = pass(G.ribbon, null); gl.bindVertexArray(G.minis.vao); gl.uniform1f(u.mini, 1); gl.uniform1f(u.wide, 8); gl.uniform1f(u.clipY, clipTop);
   const dots = [];
   panes.forEach(p => {
