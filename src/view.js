@@ -78,7 +78,7 @@ chooseSky(saved && document.getElementById('sky-' + saved) ? saved : 'nebula');
 const pointer = { x: -999, y: -999, on: false };
 const panes = [...document.querySelectorAll('[data-glass]')].map(el => {
   const piece = PIECES.find(p => el.id === 'play-' + p.id) || null;
-  return { el, piece, stage: el.id === 'stage', fixed: !piece, x: 0, y: 0, w: 0, h: 0, s: 1, v: 0, hover: 0, over: false, down: false, gleam: 9, dx: 0, dy: 0, play: 0, lx: -0.55, ly: -0.83 };
+  return { el, piece, stage: el.id === 'stage', x: 0, y: 0, top: 0, w: 0, h: 0, s: 1, v: 0, hover: 0, over: false, down: false, gleam: 9, dx: 0, dy: 0, play: 0, lx: -0.55, ly: -0.83 };
 });
 const page = $('#page'), list = $('#list');
 // The browser scrolls on its own thread, so anything it moved would run ahead of the glass drawn
@@ -89,7 +89,7 @@ function follow() {
   if (to !== scrolled) { scrolled = to; list.style.transform = `translate3d(0,${-to}px,0)`; }
 }
 page.addEventListener('scroll', follow, { passive: true });
-let W = 1, H = 1, clipTop = 300, miniDirty = true;
+let W = 1, H = 1, clipTop = -999, miniDirty = true; // clipTop: where glass fades out under a phone's clock
 const stage = panes.find(p => p.stage);
 // iOS can move things after launch (the status bar area, the screen height) without a resize event,
 // so the page's real shape is compared every frame and the glass follows whatever changed.
@@ -104,8 +104,9 @@ function layout() {
   else if (!tall && navigator.standalone && upright && bar > 0 && Math.abs(short - bar) < 4) { tall = true; root.style.setProperty('--full', screen.height + 'px'); }
   W = innerWidth; H = $('#gl').clientHeight || innerHeight;
   $('#run').style.height = Math.max(0, list.offsetHeight - page.clientHeight) + 'px'; follow();
-  panes.forEach(p => { p.el.style.transform = p.key = ''; const r = p.el.getBoundingClientRect(); Object.assign(p, { x: r.left + r.width / 2, y: r.top + r.height / 2 + (p.fixed ? 0 : scrolled), w: r.width, h: r.height, r: parseFloat(getComputedStyle(p.el).borderRadius) }); });
-  clipTop = stage.y + stage.h / 2 + 2;
+  panes.forEach(p => { p.el.style.transform = p.key = ''; const r = p.el.getBoundingClientRect(); Object.assign(p, { x: r.left + r.width / 2, y: r.top + r.height / 2 + scrolled, w: r.width, h: r.height, r: parseFloat(getComputedStyle(p.el).borderRadius) }); });
+  clipTop = bar > 0 ? bar - 14 : -999; root.classList.toggle('clock', bar > 0);
+  panes.forEach(p => p.top = p.y - scrolled);
   shape = measure();
   miniDirty = true;
 }
@@ -125,7 +126,7 @@ panes.forEach(p => {
     if (!p.el.matches(':focus-visible')) return;
     gleam();
     const top = p.y - p.h / 2 - page.getBoundingClientRect().top, room = page.clientHeight - p.h;
-    page.scrollTop = clamp(page.scrollTop, top - room + 16, top - Math.min(44, room / 2));
+    page.scrollTop = clamp(page.scrollTop, top - room + 16, top - Math.min(44 + Math.max(0, clipTop), room / 2));
   });
   p.el.addEventListener('click', () => play(p.piece));
 });
@@ -309,7 +310,7 @@ const rows = Array.from({ length: N }, () => []);
 const lines = new Float32Array(8 * 64);
 function ribbonsFor(vis, strips, dotted) {
   const { piece, now } = vis, left = stage.x - stage.w / 2, speed = vis.speed = clamp(stage.w * 0.088, 58, 108), headX = vis.headX = left + stage.w * NOW, step = Math.min(3, speed / piece.vib[0] / 12); // at least 12 points per tremble, or it draws as zigzags
-  const top = stage.y - stage.h / 2 + Math.min(96, stage.h * 0.27), bottom = stage.y + stage.h / 2 - 30, semis = piece.high - piece.low;
+  const top = stage.top - stage.h / 2 + Math.min(96, stage.h * 0.27), bottom = stage.top + stage.h / 2 - 30, semis = piece.high - piece.low;
   const scale = Math.min((bottom - top) / semis, 14), mid = (top + bottom) / 2, centre = (piece.low + piece.high) / 2, swing = 1.5;
   const yOf = o => mid - (o.n - centre + o.vib * swing) * scale, dt = step / speed, live = vis.playing !== false, stopAt = live ? now : vis.end;
   const A = vis.alpha * vis.level;
@@ -341,7 +342,7 @@ function ribbonsFor(vis, strips, dotted) {
     addPoint(headX, y, 46 + 20 * flash, 0, piece.rgb[v], A * o.gate * (0.8 + 0.2 * flash));
     if (vis.playing && age < 0.9) {
       addPoint(headX, y, 74, 0.2 + age * 0.8, piece.rgb[v], 0.4);
-      if (vis.sparked?.[v] === undefined || age < vis.sparked[v]) for (let k = 0; k < 5; k++) sparks.push({ x: headX, y, vx: -speed * (0.5 + 0.5 * Math.random()), vy: (Math.random() - 0.5) * 60, life: 1, s: 7 + 9 * Math.random(), c: piece.rgb[v] });
+      if (vis.sparked?.[v] === undefined || age < vis.sparked[v]) for (let k = 0; k < 5; k++) sparks.push({ x: headX, y: y - stage.top, vx: -speed * (0.5 + 0.5 * Math.random()), vy: (Math.random() - 0.5) * 60, life: 1, s: 7 + 9 * Math.random(), c: piece.rgb[v] });
     }
     (vis.sparked ||= [])[v] = age;
   }
@@ -390,11 +391,11 @@ function step(dt) {
     if (k > 1) { p.s = 1; p.v = 0; } else { for (let i = 0; i < 2; i++) { p.v += ((goal - p.s) * 260 - p.v * 15) * dt / 2; p.s += p.v * dt / 2; } p.s = clamp(p.s, 0.9, 1.1); }
     p.hover = mix(p.hover, p.over && !p.stage ? 1 : 0, 1 - Math.exp(-dt * 9)); p.play = mix(p.play, live?.piece === p.piece && p.piece ? 1 : 0, 1 - Math.exp(-dt * 4));
     if (p.gleam < 1) p.gleam = calm.matches ? 1 : p.gleam + dt / 1.05;
-    p.top = p.y - (p.fixed ? 0 : scrolled);
+    p.top = p.y - scrolled;
     const tx = p.over && p.piece && !calm.matches ? clamp((pointer.x - p.x) * 0.035, -5, 5) : 0, ty = p.over && p.piece && !calm.matches ? clamp((pointer.y - p.top) * 0.045, -4, 4) : 0;
     p.dx = mix(p.dx, tx, 1 - Math.exp(-dt * 10)); p.dy = mix(p.dy, ty, 1 - Math.exp(-dt * 10));
     const jelly = clamp(p.v * 0.012, -0.02, 0.02); p.sx = p.s + jelly; p.sy = p.s - jelly;
-    if (p.piece) { const key = `translate(${p.dx.toFixed(2)}px,${p.dy.toFixed(2)}px) scale(${p.sx.toFixed(4)},${p.sy.toFixed(4)})`; if (key !== p.key) p.el.style.transform = p.key = key; p.el.style.opacity = clamp((p.top + p.h * 0.5 - clipTop - 26) / 34, 0, 1); }
+    if (p.piece) { const key = `translate(${p.dx.toFixed(2)}px,${p.dy.toFixed(2)}px) scale(${p.sx.toFixed(4)},${p.sy.toFixed(4)})`; if (key !== p.key) p.el.style.transform = p.key = key; }
     let lx = -0.55, ly = -0.83; if (pointer.on) { lx = pointer.x - p.x; ly = pointer.y - p.top; const l = Math.hypot(lx, ly) || 1, near = clamp(l / 60, 0, 1); lx = mix(-0.55, lx / l, near); ly = mix(-0.83, ly / l, near); }
     p.lx = mix(p.lx, lx, 1 - Math.exp(-dt * 7)); p.ly = mix(p.ly, ly, 1 - Math.exp(-dt * 7));
   });
@@ -425,17 +426,17 @@ function draw(dt) {
   panes.forEach(p => {
     const c = p.piece ? p.piece.rgb[1] : [1, 1, 1];
     gl.uniform4f(u.B, p.x + p.dx, p.top + p.dy, p.w / 2 * p.sx, p.h / 2 * p.sy); gl.uniform1f(u.rad, Math.min(p.r, p.h / 2)); gl.uniform1f(u.gleam, p.gleam); gl.uniform1f(u.hover, p.hover); gl.uniform1f(u.play, p.play);
-    gl.uniform1f(u.clipY, p.fixed ? -999 : clipTop + 6); gl.uniform1f(u.calm, p.stage ? 1 : 0); gl.uniform2f(u.L, p.lx, p.ly); gl.uniform2f(u.ptr, pointer.x - p.x, pointer.y - p.top); gl.uniform3f(u.tint, c[0], c[1], c[2]);
+    gl.uniform1f(u.clipY, clipTop); gl.uniform1f(u.calm, p.stage ? 1 : 0); gl.uniform2f(u.L, p.lx, p.ly); gl.uniform2f(u.ptr, pointer.x - p.x, pointer.y - p.top); gl.uniform3f(u.tint, c[0], c[1], c[2]);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   });
-  u = pass(G.ribbon, null); gl.bindVertexArray(G.minis.vao); gl.uniform1f(u.mini, 1); gl.uniform1f(u.wide, 8); gl.uniform1f(u.clipY, clipTop + 6);
+  u = pass(G.ribbon, null); gl.bindVertexArray(G.minis.vao); gl.uniform1f(u.mini, 1); gl.uniform1f(u.wide, 8); gl.uniform1f(u.clipY, clipTop);
   const dots = [];
   panes.forEach(p => {
     const m = p.piece && minis.find(x => x.piece === p.piece); if (!m) return;
     const on = live?.piece === p.piece && live.now > 0, head = on ? Math.min(1, live.now % p.piece.length / lastSound(p.piece)) : -1;
     gl.uniform2f(u.U, p.x + p.dx, p.top + p.dy); gl.uniform2f(u.K, p.sx, p.sy); gl.uniform1f(u.head, head); gl.uniform1f(u.bright, 1 + 0.35 * p.hover);
     drawStrips(u, m.strips);
-    if (on && p.top - p.h / 2 > clipTop - 10) for (let v = 0; v < N; v++) { const o = voiceAt(p.piece, v, live.now); if (o.gate > 0.05) dots.push(p.x + p.dx + (-m.w / 2 + head * m.w) * p.sx, p.top + p.dy + (m.top + m.h * (1 - (o.n + o.vib * 2 - p.piece.low) / (p.piece.high - p.piece.low))) * p.sy, 20, 0, ...p.piece.rgb[v], 1); }
+    if (on && p.top - p.h / 2 > clipTop) for (let v = 0; v < N; v++) { const o = voiceAt(p.piece, v, live.now); if (o.gate > 0.05) dots.push(p.x + p.dx + (-m.w / 2 + head * m.w) * p.sx, p.top + p.dy + (m.top + m.h * (1 - (o.n + o.vib * 2 - p.piece.low) / (p.piece.high - p.piece.low))) * p.sy, 20, 0, ...p.piece.rgb[v], 1); }
   });
   if (dots.length) { u = pass(G.point, null); gl.uniform1f(u.dpr, G.dpr); gl.bindVertexArray(G.points.vao); gl.bindBuffer(gl.ARRAY_BUFFER, G.points.buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(dots), gl.DYNAMIC_DRAW); gl.drawArrays(gl.POINTS, 0, dots.length / 8); }
 
@@ -443,16 +444,17 @@ function draw(dt) {
 }
 // Everything on the stage is drawn on top of the glass, so it stays sharp and evenly lit.
 function drawStage(dt) {
-  vn = 0; pts.length = 0; const strips = [], dotted = [], shown = live || ghost, sx = stage.x - stage.w / 2, sy = stage.y - stage.h / 2;
+  vn = 0; pts.length = 0; const strips = [], dotted = [], shown = live || ghost, sx = stage.x - stage.w / 2, sy = stage.top - stage.h / 2;
+  if (sy + stage.h < 0 || sy > H) return; // scrolled out of sight
   if (ghost.alpha > 0.01) ribbonsFor(ghost, strips, dotted);
   visuals.forEach(v => ribbonsFor(v, strips, dotted));
   const marks = chordLines(shown), hair = [], y0 = sy + Math.min(84, stage.h * 0.23), y1 = sy + stage.h - 22;
   const rule = (x, w, a) => { const f = vn; [[x - w, y0], [x + w, y0], [x - w, y1], [x + w, y1]].forEach(([px, py]) => put(px, py, 0, 9, [1, 1, 1], a)); hair.push([f, 4]); };
   marks.forEach(m => rule(m.x, 0.5, 0.15 * clamp((m.x - sx) / 60, 0, 1) * clamp((sx + stage.w - m.x) / 60, 0, 1)));
   rule(shown.headX, 0.75, 0.6);
-  for (let i = sparks.length - 1; i >= 0; i--) { const s = sparks[i]; s.life -= dt * 0.8; s.x += s.vx * dt; s.y += s.vy * dt; s.vy *= 1 - dt; if (s.life <= 0) sparks.splice(i, 1); else addPoint(s.x, s.y, s.s, 0, s.c, s.life * s.life * 0.7); }
+  for (let i = sparks.length - 1; i >= 0; i--) { const s = sparks[i]; s.life -= dt * 0.8; s.x += s.vx * dt; s.y += s.vy * dt; s.vy *= 1 - dt; if (s.life <= 0) sparks.splice(i, 1); else addPoint(s.x, s.y + stage.top, s.s, 0, s.c, s.life * s.life * 0.7); }
 
-  gl.enable(gl.SCISSOR_TEST); gl.scissor(Math.round((sx + 3) * G.dpr), Math.round((H - sy - stage.h + 3) * G.dpr), Math.round((stage.w - 6) * G.dpr), Math.round((stage.h - 6) * G.dpr));
+  gl.enable(gl.SCISSOR_TEST); gl.scissor(Math.round((sx + 3) * G.dpr), Math.round((H - sy - stage.h + 3) * G.dpr), Math.round((stage.w - 6) * G.dpr), Math.max(0, Math.round((sy + stage.h - 3 - Math.max(sy + 3, clipTop + 8)) * G.dpr)));
   let u = pass(G.ribbon, null);
   gl.bindVertexArray(G.ribbons.vao); gl.bindBuffer(gl.ARRAY_BUFFER, G.ribbons.buf); gl.bufferData(gl.ARRAY_BUFFER, verts.subarray(0, vn * 8), gl.DYNAMIC_DRAW);
   gl.uniform2f(u.U, 0, 0); gl.uniform2f(u.K, 1, 1); gl.uniform1f(u.mini, 0); gl.uniform1f(u.wide, 16);
