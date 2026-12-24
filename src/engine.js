@@ -215,7 +215,8 @@ function prepare(p) {
   let t = 0, shown = '';
   const add = (beats, name, same, notes, names, again) => { p.chords.push({ t, d: beats * p.beat, name, same, notes, names, again }); t += beats * p.beat; };
   p.chords = [];
-  if (p.steps) p.steps.forEach(s => { const c = nameChord(s.n); add(s.d, c.name, c.name === shown, s.n, c.names, s.again); shown = c.name; });
+  const table = p.steps && trackNames(p.steps);
+  if (p.steps) p.steps.forEach(s => { const c = nameChord(s.n, table); add(s.d, c.name, c.name === shown, s.n, c.names, s.again); shown = c.name; });
   else p.score.split('\n').forEach(line => {
     const [beats, name, ...notes] = line.trim().split(/\s+/);
     if (name !== '.') shown = prettyChord(name);

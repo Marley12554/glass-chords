@@ -4,7 +4,8 @@
 const BUILD = '__BUILD__', CACHE = 'glass-chords';
 const session = { get(k) { try { return sessionStorage.getItem(k); } catch { return null; } }, set(k, v) { try { sessionStorage.setItem(k, v); } catch {} }, drop(k) { try { sessionStorage.removeItem(k); } catch {} } };
 const home = new URL('./', location.href).href;
-let pill = null, busy = false, touched = false;
+let pill = null, busy = false, touched = false, waiting = '';
+const occupied = () => !!document.querySelector('[id^=play-][aria-pressed=true],#playdraft[aria-pressed=true],#editor:not([hidden])');
 ['pointerdown', 'keydown'].forEach(n => addEventListener(n, () => touched = true, { capture: true, passive: true }));
 
 function say(text, action) {
@@ -29,7 +30,7 @@ async function check() {
       if (res.ok && html.includes(`BUILD = '${build}'`)) {
         if ('caches' in window) await (await caches.open(CACHE)).put(home, new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8' } }));
         // On a fresh launch, switch straight away. Never cut off someone who is already playing.
-        if (touched || tried.get() === build || tried.get() === 'unknown') say('New version ready. Tap to reload', () => switchOver(build)); else switchOver(build);
+        if (touched || tried.get() === build || tried.get() === 'unknown') { if (tried.get() !== build && tried.get() !== 'unknown') waiting = build; say('New version ready. Tap to reload', () => switchOver(build)); } else switchOver(build);
       }
     }
   } catch { /* offline, or the server is busy: try again next time */ }
@@ -40,6 +41,7 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catc
 if (session.get('glass-chords-updated')) { session.drop('glass-chords-updated'); say('Updated to the latest version'); }
 check();
 // Phones often keep a web app in memory, so coming back to it counts as a launch too.
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { if (!document.querySelector('[aria-pressed=true]')) touched = false; check(); } });
+// An update that was held back goes in by itself as soon as the app is left or reopened with nothing going on.
+document.addEventListener('visibilitychange', () => { if (waiting && !occupied()) return switchOver(waiting); if (!document.hidden) { if (!occupied()) touched = false; check(); } });
 addEventListener('online', check);
 }

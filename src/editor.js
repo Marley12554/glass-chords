@@ -31,6 +31,8 @@ const E = $('#editor'), roll = $('#roll'), svg = $('#rollart');
 let draft = null, base = '', at = 0, who = 3, undo = [], session = null, sessionPiece = null, held = null, raf = 0;
 let pos = 0;               // where the bar is, in beats from the start
 let cam = 0, camTo = null; // how far the roll is scrolled, and where it is gliding to
+let tone = null;           // the one name each pitch goes by in this track
+let fresh = null;          // a step that was just added, so it can flash
 let hand = null, fling = 0, letGo = 0, span = null;
 const step = () => draft.steps[at];
 
@@ -78,12 +80,12 @@ $('#yes').addEventListener('click', () => $('#ask').close('yes')); $('#no').addE
 // Every change goes through here: remember the old version, change, save, redraw, and keep the music going.
 function change(fn, before = copy(draft)) {
   undo.push(before); if (undo.length > 100) undo.shift();
-  const seen = X[at] - cam; fn?.(); settle(seen);
+  const was = at, seen = X[at] - cam; fn?.(); settle(seen, was);
 }
-function back() { if (!undo.length) return; const seen = X[at] - cam; draft = undo.pop(); $('#trackname').value = draft.name; showSpeed(); settle(seen); }
-function settle(seen) {
+function back() { if (!undo.length) return; const was = at, seen = X[at] - cam; draft = undo.pop(); $('#trackname').value = draft.name; showSpeed(); settle(seen, was); }
+function settle(seen, was) {
   at = clamp(at, 0, draft.steps.length - 1); status(); draw();
-  if (!session) cam = clamp(X[at] - seen, 0, camMax()); // the chord you are working on stays under your eyes
+  if (!session) cam = clamp(X[Math.min(was, draft.steps.length - 1)] - seen, 0, camMax()); // nothing jumps; if a new chord got picked, the roll then glides over to it
   pos = Math.min(pos, beats()); show(at); if (session) start(pos);
 }
 const showSpeed = () => { $('#speed').value = draft.bpm; $('#bpm').textContent = Math.round(draft.bpm); };
@@ -97,6 +99,8 @@ const startOf = i => draft.steps.slice(0, i).reduce((a, s) => a + s.d, 0);
 const yOf = n => RULER + 16 + (span[1] - n) * per(), per = () => (hgt - RULER - FOOT - 32) / (span[1] - span[0]);
 const camMax = () => Math.max(0, X.at(-1) + 84 - wide);
 const f1 = x => x.toFixed(1);
+// Which octave a note is in, counted from how it is spelled (so C♭5 stays a 5, though it sounds as B4).
+const octave = (n, name) => Math.floor((n - (name.endsWith('♯') ? 1 : name.endsWith('♭') ? -1 : 0)) / 12) - 1;
 // The line one singer draws: flat while holding, a ripple when about to move, then a smooth slide.
 function lineOf(v) {
   let d = '';
@@ -114,6 +118,7 @@ function lineOf(v) {
   return d;
 }
 function draw() {
+  tone = trackNames(draft.steps);
   wide = roll.clientWidth; hgt = Math.max(170, roll.clientHeight);
   ppb = clamp(44 / Math.min(...draft.steps.map(s => s.d)), 24, 64);
   X = [18]; draft.steps.forEach(s => X.push(X.at(-1) + s.d * ppb));
@@ -126,27 +131,29 @@ function draw() {
   }
   let t = 0, shown = '';
   draft.steps.forEach((s, i) => {
-    const x = X[i], w = X[i + 1] - x, c = nameChord(s.n);
+    const x = X[i], w = X[i + 1] - x, c = nameChord(s.n, tone);
     if (i === at) out.push(`<rect x="${f1(x + 1)}" y="${RULER}" width="${f1(w - 2)}" height="${hgt - RULER - FOOT}" rx="14" fill="url(#pick)" stroke="#fff" stroke-opacity=".28"/>`);
     else if (i) out.push(`<line x1="${f1(x)}" x2="${f1(x)}" y1="${RULER + 6}" y2="${hgt - FOOT - 6}" stroke="#fff" stroke-opacity=".10"/>`);
     for (let b = 0; b < s.d; b++) out.push(`<line x1="${f1(x + b * ppb)}" x2="${f1(x + b * ppb)}" y1="${RULER - (b ? 5 : 9)}" y2="${RULER - 1}" stroke="#fff" stroke-opacity="${b ? 0.28 : 0.6}"/>`);
-    if (c.name !== shown) out.push(`<text x="${f1(x + 12)}" y="20" fill="#fff" fill-opacity="${i === at ? 1 : 0.72}" font-size="14" font-weight="600">${c.name}</text>`);
+    out.push(`<text x="${f1(x + 12)}" y="20" fill="#fff" fill-opacity="${i === at ? 1 : c.name === shown ? 0.42 : 0.72}" font-size="14" font-weight="600">${c.name}</text>`);
     shown = c.name; t += s.d;
   });
   for (let v = 0; v < 4; v++) { const d = lineOf(v); if (d) out.push(`<g fill="none" stroke="${COLORS[v]}" stroke-linecap="round" stroke-linejoin="round"><path d="${d}" stroke-width="15" stroke-opacity=".10"/><path d="${d}" stroke-width="8" stroke-opacity=".20"/><path d="${d}" stroke-width="3.2"/></g>`); }
   draft.steps.forEach((s, i) => {
-    const names = nameChord(s.n).names, cx = f1(X[i] + 14);
+    const names = nameChord(s.n, tone).names, cx = f1(X[i] + 14);
     s.n.forEach((n, v) => {
       const on = i === at && v === who, y = f1(n === null ? hgt - FOOT - 18 : yOf(n));
       if (n === null) { if (on) out.push(`<circle cx="${cx}" cy="${y}" r="12" fill="none" stroke="${COLORS[v]}" stroke-width="2" stroke-dasharray="3 4.5"/>`); return; }
-      if (on) out.push(`<circle cx="${cx}" cy="${y}" r="23" fill="${COLORS[v]}" fill-opacity=".22"/><circle cx="${cx}" cy="${y}" r="17.5" fill="none" stroke="#fff" stroke-width="2.2"/>`);
-      out.push(`<circle class="dot" data-i="${i}" data-v="${v}" cx="${cx}" cy="${y}" r="13.5" fill="url(#ball${v})"/><text x="${cx}" y="${f1(+y + 4.4)}" text-anchor="middle" font-size="12.5" font-weight="700" fill="#1b1033">${names[v]}</text>`);
+      if (on) out.push(`<circle cx="${cx}" cy="${y}" r="20" fill="${COLORS[v]}" fill-opacity=".28" stroke="#fff" stroke-width="2"/>`);
+      out.push(`<circle class="dot" data-i="${i}" data-v="${v}" cx="${cx}" cy="${y}" r="14.5" fill="${COLORS[v]}"/><text x="${cx}" y="${f1(+y + 4.2)}" text-anchor="middle" font-size="${names[v].length > 1 ? 11 : 12.5}" font-weight="600" fill="#1a1030">${names[v]}<tspan font-size="${names[v].length > 1 ? 10 : 11}">${octave(n, names[v])}</tspan></text>`);
     });
   });
   out.push(`<rect x="${f1(end + 14)}" y="${RULER + 6}" width="46" height="${hgt - RULER - FOOT - 12}" rx="16" fill="url(#pick)" stroke="#fff" stroke-opacity=".22"/><path d="M${f1(end + 37)} ${hgt / 2 - 3}v20m-10-10h20" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/>`);
+  if (fresh !== null) out.push(`<rect class="fresh" x="${f1(X[fresh] + 1)}" y="${RULER}" width="${f1(X[fresh + 1] - X[fresh] - 2)}" height="${hgt - RULER - FOOT}" rx="14" fill="#fff"/>`);
+  $('#count').textContent = `Chord ${at + 1} of ${draft.steps.length}`; if (fresh !== null) { const c = $('#count'); c.classList.remove('bump'); c.offsetWidth; c.classList.add('bump'); } fresh = null;
   const foot = hgt - 4;
   svg.setAttribute('width', wide); svg.setAttribute('height', hgt);
-  svg.innerHTML = `<defs><linearGradient id="pick" x2="0" y2="1"><stop stop-color="#fff" stop-opacity=".20"/><stop offset=".5" stop-color="#fff" stop-opacity=".07"/><stop offset="1" stop-color="#fff" stop-opacity=".13"/></linearGradient>${COLORS.map((c, v) => `<radialGradient id="ball${v}" cx=".36" cy=".26" r=".85"><stop stop-color="#fff"/><stop offset=".38" stop-color="${c}"/><stop offset="1" stop-color="${['#b8435a', '#c06a1c', '#c99a1f', '#d9b98e'][v]}"/></radialGradient>`).join('')}</defs>
+  svg.innerHTML = `<defs><linearGradient id="pick" x2="0" y2="1"><stop stop-color="#fff" stop-opacity=".20"/><stop offset=".5" stop-color="#fff" stop-opacity=".07"/><stop offset="1" stop-color="#fff" stop-opacity=".13"/></linearGradient></defs>
 <g>${rows.join('')}</g><line x1="0" x2="${wide}" y1="${RULER}" y2="${RULER}" stroke="#fff" stroke-opacity=".16"/><g id="cam">${out.join('')}
 <g id="bar2"><path d="M0 14V${foot - 12}" stroke="#fff" stroke-width="9" stroke-opacity=".16" stroke-linecap="round"/><path d="M0 12V${foot - 10}" stroke="#fff" stroke-width="2.2"/><path d="M-8 4H8L0 16Z M-8 ${foot}H8L0 ${foot - 12}Z" fill="#fff" stroke="#fff" stroke-width="3" stroke-linejoin="round"/></g></g>`;
   place(); if (!session) read(at); labels();
@@ -154,7 +161,7 @@ function draw() {
 function place() { $('#cam')?.setAttribute('transform', `translate(${(-cam).toFixed(2)} 0)`); $('#bar2')?.setAttribute('transform', `translate(${xOf(pos).toFixed(2)} 0)`); }
 function labels() {
   const n = step().n[who], prev = at ? draft.steps[at - 1].n[who] : null, same = n !== null && prev === n;
-  $('#who').style.background = `radial-gradient(circle at 36% 26%,#fff,${COLORS[who]} 42%)`; $('#whatnote').textContent = `${WHO[who]} ${n === null ? 'off' : nameChord(step().n).names[who]}`;
+  $('#who').style.background = COLORS[who]; $('#whatnote').textContent = `${WHO[who]} ${n === null ? 'off' : (x => x + octave(n, x))(nameChord(step().n, tone).names[who])}`;
   $('#mute span').textContent = n === null ? 'Bring back' : 'Silence'; $('#up').disabled = n === null || n >= HIGH; $('#down').disabled = n === null || n <= LOW;
   $('#again').disabled = !same; $('#again').setAttribute('aria-pressed', !!(same && step().again?.[who]));
   const d = +step().d.toFixed(2); $('#beats b').textContent = d; $('#beats span').textContent = d === 1 ? 'beat' : 'beats';
@@ -163,13 +170,13 @@ function labels() {
 // The big chord name, plus who is grinding against whom.
 function read(i) {
   const s = draft.steps[i]; if (!s) return;
-  const c = nameChord(s.n), rubs = [];
+  const c = nameChord(s.n, tone), rubs = [];
   for (let a = 0; a < 4; a++) for (let b = a + 1; b < 4; b++) {
     if (s.n[a] === null || s.n[b] === null) continue;
     const gap = Math.abs(s.n[a] - s.n[b]) % 12, pair = `${WHO[b].toLowerCase()} ${c.names[b]} and ${WHO[a].toLowerCase()} ${c.names[a]}`;
     if (gap === 1) rubs.unshift(['Harsh clash: ' + pair, 1]); else if (gap === 11) rubs.push(['Soft clash: ' + pair, 0]);
   }
-  $('#bigchord').textContent = c.name; $('#words').textContent = c.words;
+  $('#bigchord').textContent = c.name; $('#bigchord').className = c.name.length > 7 ? 'long' : c.name.length > 5 ? 'mid' : ''; $('#words').textContent = c.words;
   $('#rub').textContent = rubs.length ? rubs[0][0] : 'No clashes'; $('#rub').className = rubs.length ? rubs[0][1] ? 'hard' : 'gentle' : '';
 }
 
@@ -265,24 +272,29 @@ function release(e) {
 svg.addEventListener('pointerup', release); svg.addEventListener('pointercancel', release);
 roll.addEventListener('wheel', e => { e.preventDefault(); fling = 0; camTo = null; letGo = performance.now(); cam = clamp(cam + (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY), 0, camMax()); }, { passive: false });
 
-function add() { change(() => { const s = copy(draft.steps.at(-1)); delete s.again; draft.steps.push(s); at = draft.steps.length - 1; }); }
+function add() { change(() => { const s = copy(draft.steps.at(-1)); delete s.again; draft.steps.push(s); fresh = at = draft.steps.length - 1; }); }
 const nudge = by => { const n = step().n[who]; if (n === null) return; change(() => step().n[who] = clamp(n + by, LOW, HIGH)); solo(); };
 const length = by => change(() => { const d = step().d; step().d = clamp(by > 0 ? (d < 1 ? 1 : Math.floor(d) + 1) : (d <= 1 ? 0.5 : Math.ceil(d) - 1), 0.5, 16); });
 const act = {
   up: () => nudge(1), down: () => nudge(-1), shorter: () => length(-1), longer: () => length(1), undo: back, cancel, store,
   mute: () => { change(() => { const s = step(); if (s.n[who] !== null) s.n[who] = null; else s.n[who] = draft.steps[at - 1]?.n[who] ?? draft.steps.find(q => q.n[who] !== null)?.n[who] ?? [50, 57, 65, 74][who]; }); solo(); },
   again: () => change(() => { const s = step(); s.again ||= [false, false, false, false]; s.again[who] = !s.again[who]; }),
-  split: () => change(() => { const s = step(), half = copy(s); s.d /= 2; half.d = s.d; delete half.again; draft.steps.splice(at + 1, 0, half); at++; }),
-  dupe: () => change(() => { const s = copy(step()); delete s.again; draft.steps.splice(at + 1, 0, s); at++; }),
+  split: () => change(() => { const s = step(), half = copy(s); s.d /= 2; half.d = s.d; delete half.again; draft.steps.splice(at + 1, 0, half); fresh = ++at; }),
+  dupe: () => change(() => { const s = copy(step()); delete s.again; draft.steps.splice(at + 1, 0, s); fresh = ++at; }),
   remove: () => change(() => draft.steps.splice(at, 1)),
   playdraft: () => { if (session) stop(); else { letGo = 0; start(pos); } },
   rewind: () => { letGo = 0; if (session) start(0); else { pos = 0; at = 0; draw(); camTo = 0; } },
   copytext: async () => {
-    const text = `${draft.name}, ${Math.round(draft.bpm)} beats a minute (beats, chord, pink, orange, yellow, white)\n` + draft.steps.map(s => { const c = nameChord(s.n); return [+s.d.toFixed(2), c.name.replace(/ /g, ''), ...s.n.map((n, v) => n === null ? '-' : c.names[v] + (Math.floor((n - (c.names[v].endsWith('♯') ? 1 : c.names[v].endsWith('♭') ? -1 : 0)) / 12) - 1) + (s.again?.[v] ? '*' : ''))].join(' '); }).join('\n');
+    const text = `${draft.name}, ${Math.round(draft.bpm)} beats a minute (beats, chord, pink, orange, yellow, white)\n` + draft.steps.map(s => { const c = nameChord(s.n, tone); return [+s.d.toFixed(2), c.name.replace(/ /g, ''), ...s.n.map((n, v) => n === null ? '-' : c.names[v] + octave(n, c.names[v]) + (s.again?.[v] ? '*' : ''))].join(' '); }).join('\n');
     try { await navigator.clipboard.writeText(text); $('#copytext').textContent = 'Copied'; } catch { $('#copytext').textContent = 'Couldn’t copy'; }
     setTimeout(() => $('#copytext').textContent = 'Copy as text', 1600);
   },
 };
+// A tapped button lights up white, and stays lit just long enough to see from under a finger.
+let lit = null, litAt = 0;
+const dim = () => { const b = lit; lit = null; if (b) setTimeout(() => { if (b !== lit) b.classList.remove('hit'); }, Math.max(0, 170 - (performance.now() - litAt))); };
+E.addEventListener('pointerdown', e => { const b = e.target.closest('button'); dim(); if (b && !b.disabled) { lit = b; litAt = performance.now(); b.classList.add('hit'); } });
+['pointerup', 'pointercancel'].forEach(n => addEventListener(n, dim));
 Object.keys(act).forEach(id => $('#' + id).addEventListener('click', act[id]));
 $('#trackname').addEventListener('change', e => { const name = e.target.value.trim() || 'My track'; e.target.value = name; if (name !== draft.name) change(() => draft.name = name); });
 $('#speed').addEventListener('input', e => $('#bpm').textContent = e.target.value);
@@ -298,9 +310,9 @@ E.addEventListener('keydown', e => {
 });
 new ResizeObserver(() => { if (draft) { draw(); cam = clamp(cam, 0, camMax()); } }).observe(roll);
 // A small still of the editor, so the section explains itself.
-$('#demo').innerHTML = `<defs>${COLORS.map((c, v) => `<radialGradient id="toy${v}" cx=".36" cy=".26" r=".85"><stop stop-color="#fff"/><stop offset=".4" stop-color="${c}"/></radialGradient>`).join('')}</defs>` + [[118, 134, 118, 112, 118], [92, 84, 92, 84, 92], [62, 54, 44, 54, 62], [30, 30, 20, 34, 24]].map((ys, v) => {
+$('#demo').innerHTML = [[118, 134, 118, 112, 118], [92, 84, 92, 84, 92], [62, 54, 44, 54, 62], [30, 30, 20, 34, 24]].map((ys, v) => {
   const x = i => 40 + i * 140; let d = `M-60 ${ys[0]}`; ys.forEach((y, i) => d += `L${x(i) + 88} ${y}` + (i < 4 ? `C${x(i) + 116} ${y} ${x(i) + 112} ${ys[i + 1]} ${x(i + 1)} ${ys[i + 1]}` : ''));
-  return `<g fill="none" stroke="${COLORS[v]}" stroke-linecap="round"><path d="${d}" stroke-width="10" stroke-opacity=".16"/><path d="${d}" stroke-width="3"/></g>` + ys.map((y, i) => `<circle cx="${x(i)}" cy="${y}" r="${v === 3 && i === 2 ? 13 : 10}" fill="url(#toy${v})"/>`).join('');
+  return `<g fill="none" stroke="${COLORS[v]}" stroke-linecap="round"><path d="${d}" stroke-width="10" stroke-opacity=".16"/><path d="${d}" stroke-width="3"/></g>` + ys.map((y, i) => `<circle cx="${x(i)}" cy="${y}" r="${v === 3 && i === 2 ? 13 : 10}" fill="${COLORS[v]}"/>`).join('');
 }).join('') + `<circle cx="320" cy="20" r="17" fill="none" stroke="#fff" stroke-width="2"/><path d="M345 13l6-7 6 7M345 27l6 7 6-7" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`;
 $('#newtrack').addEventListener('click', startNew);
 

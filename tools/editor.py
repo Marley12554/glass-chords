@@ -43,4 +43,8 @@ with sync_playwright() as p:
     pick('dupetrack'); wait(900); check('duplicate of my own', tiles() == 15); pick('scrap'); g.tap('#yes'); wait(); check('deleted', tiles() == 14)
     g.evaluate("""() => { const t = JSON.parse(localStorage['glass-chords-tracks']); t[0].id = 'grief'; t[0].name = 'Grief'; localStorage['glass-chords-tracks'] = JSON.stringify(t); }"""); g.reload(); wait(900); check('an edited prebuilt track becomes your own', name() == 'My Grief' and tiles() == 14 and g.evaluate("document.querySelector('#play-grief b').textContent") == 'Grief')
     g.evaluate("document.querySelector('#newtrack').click()"); wait(); g.tap('#cancel'); wait(); check('untouched new track leaves nothing', hid('#editor') and tiles() == 14)
+    seq = [[47,57,65,74],[47,55,65,74],[47,61,65,74],[50,61,65,74]]
+    out = g.evaluate("q => { const st = q.map(n => ({ d: 4, n })), t = trackNames(st); return st.map(s => { const c = nameChord(s.n, t); return c.name + ' [' + c.names.join(' ') + ']'; }); }", seq); print(out)
+    check('a held B stays B, and C sharp keeps one name', all('[B ' in x for x in out[:3]) and 'C♯' in out[2] and 'C♯' in out[3])
+    g.evaluate("q => localStorage['glass-chords-tracks'] = JSON.stringify([{ id: 'my-t', name: 'My track', bpm: 66, steps: q.map(n => ({ d: 4, n })) }])", seq); g.reload(); wait(700); pick('change'); g.touchscreen.tap(box['x'] + 330, box['y'] + 60); wait(500); g.screenshot(path='/tmp/s5.png')
     print('errors', errs); b.close()

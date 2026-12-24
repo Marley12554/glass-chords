@@ -94,24 +94,27 @@ button#update{cursor:pointer}button#update:focus-visible{outline:2.5px solid #ff
 #editor{position:fixed;z-index:4;left:0;top:0;width:100%;height:var(--full,100%);display:flex;flex-direction:column;gap:10px;padding:calc(12px + var(--sat)) max(14px,calc((100vw - 1100px)/2)) calc(8px + env(safe-area-inset-bottom,0px));-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 #editor button{border:0;padding:0;background:none;font-weight:600;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:opacity .15s,background-color .15s,scale .2s cubic-bezier(.3,1.7,.5,1)}#editor button:active{scale:.94}#editor button:disabled{opacity:.32;cursor:default;scale:1}
 #editor :focus-visible{outline:2.5px solid #fff;outline-offset:2px}#editor #rollart:focus-visible{outline:0}
-#editor header{display:flex;align-items:center;gap:10px}#editor #cancel,#editor #store{height:44px;padding:0 18px;border-radius:22px;font-size:16px}#editor #store{color:#141a45;text-shadow:none;background:linear-gradient(#fff,#dbe2ff);box-shadow:inset 0 -2px 5px rgba(60,70,150,.3),0 4px 14px rgba(0,0,0,.3)}#editor #undo{flex:none;margin-left:auto;width:44px;height:44px;border-radius:22px;display:grid;place-items:center}#undo svg{width:22px}
+#editor header{display:flex;align-items:center;gap:10px}#editor #cancel,#editor #store{height:44px;padding:0 18px;border-radius:22px;font-size:16px}#editor #store{color:#141a45;text-shadow:none;background:linear-gradient(#fff,#dbe2ff);box-shadow:inset 0 -2px 5px rgba(60,70,150,.3),0 4px 14px rgba(0,0,0,.3)}#count{flex:none;margin:0 auto;padding:5px 10px;border-radius:14px;font-weight:600;font-size:14px;white-space:nowrap;font-variant-numeric:tabular-nums}#count.bump{animation:bump 1.4s}@keyframes bump{0%,45%{background:#fff;color:#141a45;text-shadow:none}}#rollart .fresh{opacity:0;pointer-events:none;animation:fresh 1.1s ease-out}@keyframes fresh{0%,18%{opacity:.75}}#bigchord.mid{font-size:32px}#bigchord.long{font-size:25px}#editor #undo{flex:none;margin-left:auto;width:44px;height:44px;border-radius:22px;display:grid;place-items:center}#undo svg{width:22px}
 #trackname{flex:1;height:44px;padding:0 10px;border:0;border-radius:22px;background:none;font-weight:600;font-size:18px;text-align:center;text-shadow:inherit;-webkit-user-select:text;user-select:text}#trackname:hover,#trackname:focus{background:rgba(255,255,255,.12)}
 #readout{display:flex;align-items:center;gap:14px;flex:none;height:72px;overflow:hidden;padding:0 6px}#bigchord{flex:none;font-weight:600;font-size:44px;line-height:1.1;letter-spacing:-.03em;white-space:nowrap}#readout p{margin:0;font-size:15px;line-height:1.3}#rub{color:rgba(255,255,255,.8)}#rub.hard{color:#ffb0a6;font-weight:600}#rub.gentle{color:#ffe0a0}
 #roll{flex:1;min-height:170px;position:relative;overflow:hidden;border-radius:28px;text-shadow:none;-webkit-mask:linear-gradient(90deg,transparent 3px,#000 20px,#000 calc(100% - 20px),transparent calc(100% - 3px));mask:linear-gradient(90deg,transparent 3px,#000 20px,#000 calc(100% - 20px),transparent calc(100% - 3px))}
 #rollart{position:absolute;inset:0;display:block;touch-action:none;cursor:grab;font-family:inherit}#rollart:active{cursor:grabbing}#rollart .dot{cursor:ns-resize}#rollart text{pointer-events:none}
-#transport{flex:none;height:68px;display:flex;align-items:center;gap:12px;padding:0 18px 0 10px;border-radius:34px}#transport label{font-weight:600;font-size:15px}#bpm{min-width:30px;text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
-#editor #rewind{width:44px;height:48px;display:grid;place-items:center}#rewind svg{width:24px}
+#transport{flex:none;height:68px;display:flex;align-items:center;gap:12px;padding:0 18px 0 11px;border-radius:34px}#transport label{font-weight:600;font-size:15px}#bpm{min-width:30px;text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+#editor #rewind{flex:none;width:46px;height:46px;border-radius:23px;display:grid;place-items:center}#rewind svg{width:24px}
 #editor #playdraft{flex:none;width:54px;height:54px;border-radius:50%;display:grid;place-items:center;color:#141a45;background:radial-gradient(circle at 35% 22%,#fff,#e9edff 55%,#b8c4f3);box-shadow:inset 0 -3px 7px rgba(60,70,150,.35),0 5px 18px rgba(0,0,0,.35)}#playdraft svg{width:25px;height:25px}#playdraft .stop,#playdraft[aria-pressed=true] .go{display:none}#playdraft[aria-pressed=true] .stop{display:block}
 #speed{appearance:none;-webkit-appearance:none;flex:1;height:44px;margin:0;background:none;cursor:pointer}#speed::-webkit-slider-runnable-track{height:5px;border-radius:3px;background:rgba(255,255,255,.34)}#speed::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:20px;border-radius:10px;margin-top:-7.5px;background:#fff;box-shadow:0 2px 7px rgba(0,0,0,.4)}#speed::-moz-range-track{height:5px;border-radius:3px;background:rgba(255,255,255,.34)}#speed::-moz-range-thumb{width:28px;height:20px;border:0;border-radius:10px;background:#fff}
-.tray{flex:none;height:66px;padding:5px;display:grid;gap:2px;border-radius:26px}.five{grid-template-columns:1.15fr 1fr .8fr 1.05fr 1.35fr}.six{grid-template-columns:repeat(6,1fr)}
-#editor .tray button,.cell{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border-radius:21px;font-size:13px;line-height:1;white-space:nowrap}.tray svg{width:21px;height:21px}.tray button:active{background:rgba(255,255,255,.2)}
-@media(hover:hover){.tray button:not(:disabled):hover{background:rgba(255,255,255,.13)}}
-.cell{font-weight:600}#who{width:21px;height:21px;border-radius:50%;box-shadow:0 2px 6px rgba(0,0,0,.35)}#beats b{font-size:21px;font-weight:600;font-variant-numeric:tabular-nums}
-#editor #again[aria-pressed=true]{background:#fff;color:#141a45;text-shadow:none}
-#editor footer{flex:none;display:flex;align-items:center;gap:20px;padding:0 8px}#editor footer button{white-space:nowrap;height:40px;font-size:14px;opacity:.86}footer small{white-space:nowrap;margin-left:auto;font-size:13px;color:rgba(255,255,255,.75)}
+.tray{flex:none;height:60px;display:grid;gap:7px}.five{grid-template-columns:1.05fr 1fr 1fr 1fr 1.3fr}.six{grid-template-columns:1fr .72fr 1fr 1fr 1fr 1fr}
+.tray button,.cell{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;font-size:13px;line-height:1;white-space:nowrap}.tray svg{width:20px;height:20px}
+#editor .tray button,#editor #rewind,#editor #copytext{border-radius:18px;background:linear-gradient(rgba(150,172,255,.36),rgba(112,134,240,.24));box-shadow:inset 0 0 0 1px rgba(255,255,255,.24),inset 0 1px 0 rgba(255,255,255,.34),0 3px 10px rgba(0,0,0,.28);text-shadow:0 1px 3px rgba(0,0,0,.35)}
+#editor .tray button:disabled{opacity:1;color:rgba(255,255,255,.36);background:rgba(120,140,230,.09);box-shadow:inset 0 0 0 1px rgba(255,255,255,.1)}
+@media(hover:hover){#editor .tray button:not(:disabled):hover{background:rgba(160,180,255,.45)}}
+#editor .tray button.hit,#editor #rewind.hit,#editor #copytext.hit,#editor #undo.hit{background:#fff;color:#141a45;text-shadow:none;scale:.95}
+.cell{font-weight:600}#who{width:21px;height:21px;border-radius:50%}#beats b{font-size:21px;font-weight:600;font-variant-numeric:tabular-nums}
+#editor .tray #again[aria-pressed=true]{background:#fff;color:#141a45;text-shadow:none}
+#editor footer{flex:none;display:flex;align-items:center;gap:20px;padding:0 8px}#editor footer button{white-space:nowrap;height:38px;padding:0 15px;font-size:14px}footer small{white-space:nowrap;font-size:13px;color:rgba(255,255,255,.75)}
 .plain #editor [data-pane]{background:rgba(10,16,50,.6);box-shadow:inset 0 0 0 1px rgba(255,255,255,.3)}
-@media(max-width:640px){#newtrack{flex:1 1 100%;justify-content:center}#bigchord{font-size:36px}#readout p{font-size:14px}}
-@media(max-height:700px){#readout{height:56px}#editor{gap:7px}#transport{height:60px}.tray{height:58px}}
+@media(max-width:640px){#newtrack{flex:1 1 100%;justify-content:center}#bigchord:not(.mid):not(.long){font-size:36px}#readout p{font-size:14px}}
+@media(max-height:700px){#readout{height:56px}#editor{gap:7px}#transport{height:60px}  .tray{height:54px}}
 @media(max-width:1020px){:root{--top:148px;--stage:clamp(230px,37vh,400px)}.tiles{grid-template-columns:repeat(3,minmax(0,1fr))}.tiles button{height:140px}#now{top:calc(84px + var(--sat));max-width:none;right:var(--side)}#now h1{font-size:30px}}
 @media(max-width:640px){
   :root{--top:170px;--stage:clamp(230px,34vh,360px)}
@@ -126,10 +129,11 @@ button#update{cursor:pointer}button#update:focus-visible{outline:2.5px solid #ff
 // Keeps an installed copy current. The app opens instantly from its saved copy, then asks the
 // server which build is newest. A newer one is downloaded, checked, saved, and switched to.
 {
-const BUILD = 'f91722b89017', CACHE = 'glass-chords';
+const BUILD = 'f9803aeff7a1', CACHE = 'glass-chords';
 const session = { get(k) { try { return sessionStorage.getItem(k); } catch { return null; } }, set(k, v) { try { sessionStorage.setItem(k, v); } catch {} }, drop(k) { try { sessionStorage.removeItem(k); } catch {} } };
 const home = new URL('./', location.href).href;
-let pill = null, busy = false, touched = false;
+let pill = null, busy = false, touched = false, waiting = '';
+const occupied = () => !!document.querySelector('[id^=play-][aria-pressed=true],#playdraft[aria-pressed=true],#editor:not([hidden])');
 ['pointerdown', 'keydown'].forEach(n => addEventListener(n, () => touched = true, { capture: true, passive: true }));
 
 function say(text, action) {
@@ -154,7 +158,7 @@ async function check() {
       if (res.ok && html.includes(`BUILD = '${build}'`)) {
         if ('caches' in window) await (await caches.open(CACHE)).put(home, new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8' } }));
         // On a fresh launch, switch straight away. Never cut off someone who is already playing.
-        if (touched || tried.get() === build || tried.get() === 'unknown') say('New version ready. Tap to reload', () => switchOver(build)); else switchOver(build);
+        if (touched || tried.get() === build || tried.get() === 'unknown') { if (tried.get() !== build && tried.get() !== 'unknown') waiting = build; say('New version ready. Tap to reload', () => switchOver(build)); } else switchOver(build);
       }
     }
   } catch { /* offline, or the server is busy: try again next time */ }
@@ -165,7 +169,8 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catc
 if (session.get('glass-chords-updated')) { session.drop('glass-chords-updated'); say('Updated to the latest version'); }
 check();
 // Phones often keep a web app in memory, so coming back to it counts as a launch too.
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { if (!document.querySelector('[aria-pressed=true]')) touched = false; check(); } });
+// An update that was held back goes in by itself as soon as the app is left or reopened with nothing going on.
+document.addEventListener('visibilitychange', () => { if (waiting && !occupied()) return switchOver(waiting); if (!document.hidden) { if (!occupied()) touched = false; check(); } });
 addEventListener('online', check);
 }
 </script>
@@ -192,9 +197,9 @@ addEventListener('online', check);
   <div id="readout" role="status"><strong id="bigchord"></strong><div><p id="words"></p><p id="rub"></p></div><button type="button" id="undo" data-pane="0.35" aria-label="Undo"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 5 4 9.5 8.5 14M4.5 9.5H14a5.5 5.5 0 0 1 0 11h-3"/></svg></button></div>
   <div id="roll" data-pane="1"><svg id="rollart" tabindex="0" role="application" aria-label="Drag a note up or down, or drag empty space to scroll. Arrow keys move the selected note and chord."></svg></div>
   <div id="transport" data-pane="0.45"><button type="button" id="rewind" aria-label="Back to the start"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 5v14"/><path d="M19 6.2v11.6L10 12z" fill="currentColor"/></svg></button><button type="button" id="playdraft" aria-pressed="false" aria-label="Play from the bar"><svg class="go" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5.2c0-1 1.1-1.6 2-1.1l10.6 6.6c.9.5.9 1.8 0 2.4L9 19.8c-.9.5-2-.1-2-1.1z"/></svg><svg class="stop" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="5.5" y="4.5" width="4.6" height="15" rx="1.6"/><rect x="13.9" y="4.5" width="4.6" height="15" rx="1.6"/></svg></button><label for="speed">Speed</label><input id="speed" type="range" min="40" max="180" step="1"><output id="bpm" for="speed"></output></div>
-  <div class="tray five" data-pane="0.45"><div class="cell"><i id="who"></i><span id="whatnote"></span></div><button type="button" id="down"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M6 13l6 6 6-6"/></svg><span>Down</span></button><button type="button" id="up"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg><span>Up</span></button><button type="button" id="mute"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM16 9.5l5 5M21 9.5l-5 5"/></svg><span>Silence</span></button><button type="button" id="again" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 0 1 13.7-5.6L20 8.5M20 4v4.5h-4.5M20 12a8 8 0 0 1-13.7 5.6L4 15.5M4 20v-4.5h4.5"/></svg><span>Sing again</span></button></div>
-  <div class="tray six" data-pane="0.45"><button type="button" id="shorter"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/></svg><span>Shorter</span></button><div class="cell" id="beats"><b></b><span></span></div><button type="button" id="longer"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg><span>Longer</span></button><button type="button" id="split"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M8 8l-4 4 4 4M16 8l4 4-4 4"/></svg><span>Split</span></button><button type="button" id="dupe"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="3"/><path d="M16 4.5H7A2.5 2.5 0 0 0 4.500 7v9"/></svg><span>Repeat</span></button><button type="button" id="remove"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.500 7h15M9.500 7V4.500h5V7M6.500 7l.8 12.500h9.400L17.500 7"/></svg><span>Delete</span></button></div>
-  <footer><button type="button" id="copytext">Copy as text</button><small id="saved">Saved on this device</small></footer>
+  <div class="tray five"><div class="cell"><i id="who"></i><span id="whatnote"></span></div><button type="button" id="down"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M6 13l6 6 6-6"/></svg><span>Down</span></button><button type="button" id="up"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg><span>Up</span></button><button type="button" id="mute"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM16 9.5l5 5M21 9.5l-5 5"/></svg><span>Silence</span></button><button type="button" id="again" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 0 1 13.7-5.6L20 8.5M20 4v4.5h-4.5M20 12a8 8 0 0 1-13.7 5.6L4 15.5M4 20v-4.5h4.5"/></svg><span>Sing again</span></button></div>
+  <div class="tray six"><button type="button" id="shorter"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/></svg><span>Shorter</span></button><div class="cell" id="beats"><b></b><span></span></div><button type="button" id="longer"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg><span>Longer</span></button><button type="button" id="split"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M8 8l-4 4 4 4M16 8l4 4-4 4"/></svg><span>Split</span></button><button type="button" id="dupe"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="3"/><path d="M16 4.5H7A2.5 2.5 0 0 0 4.500 7v9"/></svg><span>Repeat</span></button><button type="button" id="remove"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.500 7h15M9.500 7V4.500h5V7M6.500 7l.8 12.500h9.400L17.500 7"/></svg><span>Delete</span></button></div>
+  <footer><button type="button" id="copytext">Copy as text</button><span id="count"></span><small id="saved">Saved on this device</small></footer>
 </section>
 <div id="menu" role="menu" hidden><button type="button" role="menuitem" id="dupetrack">Duplicate</button><button type="button" role="menuitem" id="change">Edit</button><button type="button" role="menuitem" id="scrap">Delete</button></div>
 <dialog id="ask" aria-labelledby="asktitle" aria-describedby="asktext"><h2 id="asktitle"></h2><p id="asktext"></p><div><button type="button" id="no"></button><button type="button" id="yes"></button></div></dialog>
@@ -220,11 +225,21 @@ function spell(note, rootName, shape) {
   const letters = 'CDEFGAB', letter = letters[(letters.indexOf(rootName[0]) + step) % 7], off = pc(note - NOTE[letter] + 6) - 6;
   return Math.abs(off) > 1 ? FLATS[pc(note)] : letter + (off > 0 ? '♯' : off < 0 ? '♭' : '');
 }
-function nameChord(notes) {
+// One name for each pitch across a whole track. Each chord votes for the spelling it would like, by
+// how long it lasts, and the winner is used everywhere. White keys are always just their own letter.
+function trackNames(steps) {
+  const votes = Array(12).fill(0);
+  steps.forEach(s => nameChord(s.n).names.forEach((name, v) => { if (s.n[v] !== null) votes[pc(s.n[v])] += name.endsWith('♯') ? s.d : name.endsWith('♭') ? -s.d : 0; }));
+  return SHARPS.map((usual, k) => usual.length === 1 ? usual : votes[k] > 0 ? ONLY_SHARPS[k] : votes[k] < 0 ? FLATS[k] : usual);
+}
+const ONLY_SHARPS = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
+// `table` is what trackNames returns. Without it, the chord is spelled on its own.
+function nameChord(notes, table) {
+  const plain = table || FLATS;
   const on = notes.filter(n => n !== null);
   if (!on.length) return { name: 'Silence', words: 'Nobody is singing', names: notes.map(() => '-') };
   const bass = pc(Math.min(...on)), set = [...new Set(on.map(pc))];
-  if (set.length === 1) return { name: FLATS[bass], words: 'One note', names: notes.map(n => n === null ? '-' : FLATS[pc(n)]) };
+  if (set.length === 1) return { name: plain[bass], words: 'One note', names: notes.map(n => n === null ? '-' : plain[pc(n)]) };
   let best = null;
   for (const root of set) SHAPES.forEach(([symbol, shape, words], i) => {
     const have = set.map(x => pc(x - root)), fits = have.every(x => shape.includes(x)), missing = shape.filter(x => !have.includes(x));
@@ -232,8 +247,8 @@ function nameChord(notes) {
     const cost = i + (missing.length ? 9 : 0) + (root === bass ? 0 : 14);
     if (!best || cost < best.cost) best = { cost, root, symbol, shape, words: words + (missing.length ? ', no fifth' : '') };
   });
-  if (!best) return { name: FLATS[bass] + ' ?', words: 'No common name', names: notes.map(n => n === null ? '-' : FLATS[pc(n)]) };
-  const rootName = (best.shape.includes(3) && !best.shape.includes(4) ? SHARPS : FLATS)[best.root], say = n => spell(n, rootName, best.shape);
+  if (!best) return { name: plain[bass] + ' ?', words: 'No common name', names: notes.map(n => n === null ? '-' : plain[pc(n)]) };
+  const rootName = (table || (best.shape.includes(3) && !best.shape.includes(4) ? SHARPS : FLATS))[best.root], say = n => table ? table[pc(n)] : spell(n, rootName, best.shape);
   return { name: rootName + best.symbol + (best.root === bass ? '' : '/' + say(bass)), words: `${rootName} ${best.words}` + (best.root === bass ? '' : `, ${say(bass)} in the bass`), names: notes.map(n => n === null ? '-' : say(n)) };
 }
 </script>
@@ -455,7 +470,8 @@ function prepare(p) {
   let t = 0, shown = '';
   const add = (beats, name, same, notes, names, again) => { p.chords.push({ t, d: beats * p.beat, name, same, notes, names, again }); t += beats * p.beat; };
   p.chords = [];
-  if (p.steps) p.steps.forEach(s => { const c = nameChord(s.n); add(s.d, c.name, c.name === shown, s.n, c.names, s.again); shown = c.name; });
+  const table = p.steps && trackNames(p.steps);
+  if (p.steps) p.steps.forEach(s => { const c = nameChord(s.n, table); add(s.d, c.name, c.name === shown, s.n, c.names, s.again); shown = c.name; });
   else p.score.split('\n').forEach(line => {
     const [beats, name, ...notes] = line.trim().split(/\s+/);
     if (name !== '.') shown = prettyChord(name);
@@ -1469,6 +1485,8 @@ const E = $('#editor'), roll = $('#roll'), svg = $('#rollart');
 let draft = null, base = '', at = 0, who = 3, undo = [], session = null, sessionPiece = null, held = null, raf = 0;
 let pos = 0;               // where the bar is, in beats from the start
 let cam = 0, camTo = null; // how far the roll is scrolled, and where it is gliding to
+let tone = null;           // the one name each pitch goes by in this track
+let fresh = null;          // a step that was just added, so it can flash
 let hand = null, fling = 0, letGo = 0, span = null;
 const step = () => draft.steps[at];
 
@@ -1516,12 +1534,12 @@ $('#yes').addEventListener('click', () => $('#ask').close('yes')); $('#no').addE
 // Every change goes through here: remember the old version, change, save, redraw, and keep the music going.
 function change(fn, before = copy(draft)) {
   undo.push(before); if (undo.length > 100) undo.shift();
-  const seen = X[at] - cam; fn?.(); settle(seen);
+  const was = at, seen = X[at] - cam; fn?.(); settle(seen, was);
 }
-function back() { if (!undo.length) return; const seen = X[at] - cam; draft = undo.pop(); $('#trackname').value = draft.name; showSpeed(); settle(seen); }
-function settle(seen) {
+function back() { if (!undo.length) return; const was = at, seen = X[at] - cam; draft = undo.pop(); $('#trackname').value = draft.name; showSpeed(); settle(seen, was); }
+function settle(seen, was) {
   at = clamp(at, 0, draft.steps.length - 1); status(); draw();
-  if (!session) cam = clamp(X[at] - seen, 0, camMax()); // the chord you are working on stays under your eyes
+  if (!session) cam = clamp(X[Math.min(was, draft.steps.length - 1)] - seen, 0, camMax()); // nothing jumps; if a new chord got picked, the roll then glides over to it
   pos = Math.min(pos, beats()); show(at); if (session) start(pos);
 }
 const showSpeed = () => { $('#speed').value = draft.bpm; $('#bpm').textContent = Math.round(draft.bpm); };
@@ -1535,6 +1553,8 @@ const startOf = i => draft.steps.slice(0, i).reduce((a, s) => a + s.d, 0);
 const yOf = n => RULER + 16 + (span[1] - n) * per(), per = () => (hgt - RULER - FOOT - 32) / (span[1] - span[0]);
 const camMax = () => Math.max(0, X.at(-1) + 84 - wide);
 const f1 = x => x.toFixed(1);
+// Which octave a note is in, counted from how it is spelled (so C♭5 stays a 5, though it sounds as B4).
+const octave = (n, name) => Math.floor((n - (name.endsWith('♯') ? 1 : name.endsWith('♭') ? -1 : 0)) / 12) - 1;
 // The line one singer draws: flat while holding, a ripple when about to move, then a smooth slide.
 function lineOf(v) {
   let d = '';
@@ -1552,6 +1572,7 @@ function lineOf(v) {
   return d;
 }
 function draw() {
+  tone = trackNames(draft.steps);
   wide = roll.clientWidth; hgt = Math.max(170, roll.clientHeight);
   ppb = clamp(44 / Math.min(...draft.steps.map(s => s.d)), 24, 64);
   X = [18]; draft.steps.forEach(s => X.push(X.at(-1) + s.d * ppb));
@@ -1564,27 +1585,29 @@ function draw() {
   }
   let t = 0, shown = '';
   draft.steps.forEach((s, i) => {
-    const x = X[i], w = X[i + 1] - x, c = nameChord(s.n);
+    const x = X[i], w = X[i + 1] - x, c = nameChord(s.n, tone);
     if (i === at) out.push(`<rect x="${f1(x + 1)}" y="${RULER}" width="${f1(w - 2)}" height="${hgt - RULER - FOOT}" rx="14" fill="url(#pick)" stroke="#fff" stroke-opacity=".28"/>`);
     else if (i) out.push(`<line x1="${f1(x)}" x2="${f1(x)}" y1="${RULER + 6}" y2="${hgt - FOOT - 6}" stroke="#fff" stroke-opacity=".10"/>`);
     for (let b = 0; b < s.d; b++) out.push(`<line x1="${f1(x + b * ppb)}" x2="${f1(x + b * ppb)}" y1="${RULER - (b ? 5 : 9)}" y2="${RULER - 1}" stroke="#fff" stroke-opacity="${b ? 0.28 : 0.6}"/>`);
-    if (c.name !== shown) out.push(`<text x="${f1(x + 12)}" y="20" fill="#fff" fill-opacity="${i === at ? 1 : 0.72}" font-size="14" font-weight="600">${c.name}</text>`);
+    out.push(`<text x="${f1(x + 12)}" y="20" fill="#fff" fill-opacity="${i === at ? 1 : c.name === shown ? 0.42 : 0.72}" font-size="14" font-weight="600">${c.name}</text>`);
     shown = c.name; t += s.d;
   });
   for (let v = 0; v < 4; v++) { const d = lineOf(v); if (d) out.push(`<g fill="none" stroke="${COLORS[v]}" stroke-linecap="round" stroke-linejoin="round"><path d="${d}" stroke-width="15" stroke-opacity=".10"/><path d="${d}" stroke-width="8" stroke-opacity=".20"/><path d="${d}" stroke-width="3.2"/></g>`); }
   draft.steps.forEach((s, i) => {
-    const names = nameChord(s.n).names, cx = f1(X[i] + 14);
+    const names = nameChord(s.n, tone).names, cx = f1(X[i] + 14);
     s.n.forEach((n, v) => {
       const on = i === at && v === who, y = f1(n === null ? hgt - FOOT - 18 : yOf(n));
       if (n === null) { if (on) out.push(`<circle cx="${cx}" cy="${y}" r="12" fill="none" stroke="${COLORS[v]}" stroke-width="2" stroke-dasharray="3 4.5"/>`); return; }
-      if (on) out.push(`<circle cx="${cx}" cy="${y}" r="23" fill="${COLORS[v]}" fill-opacity=".22"/><circle cx="${cx}" cy="${y}" r="17.5" fill="none" stroke="#fff" stroke-width="2.2"/>`);
-      out.push(`<circle class="dot" data-i="${i}" data-v="${v}" cx="${cx}" cy="${y}" r="13.5" fill="url(#ball${v})"/><text x="${cx}" y="${f1(+y + 4.4)}" text-anchor="middle" font-size="12.5" font-weight="700" fill="#1b1033">${names[v]}</text>`);
+      if (on) out.push(`<circle cx="${cx}" cy="${y}" r="20" fill="${COLORS[v]}" fill-opacity=".28" stroke="#fff" stroke-width="2"/>`);
+      out.push(`<circle class="dot" data-i="${i}" data-v="${v}" cx="${cx}" cy="${y}" r="14.5" fill="${COLORS[v]}"/><text x="${cx}" y="${f1(+y + 4.2)}" text-anchor="middle" font-size="${names[v].length > 1 ? 11 : 12.5}" font-weight="600" fill="#1a1030">${names[v]}<tspan font-size="${names[v].length > 1 ? 10 : 11}">${octave(n, names[v])}</tspan></text>`);
     });
   });
   out.push(`<rect x="${f1(end + 14)}" y="${RULER + 6}" width="46" height="${hgt - RULER - FOOT - 12}" rx="16" fill="url(#pick)" stroke="#fff" stroke-opacity=".22"/><path d="M${f1(end + 37)} ${hgt / 2 - 3}v20m-10-10h20" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/>`);
+  if (fresh !== null) out.push(`<rect class="fresh" x="${f1(X[fresh] + 1)}" y="${RULER}" width="${f1(X[fresh + 1] - X[fresh] - 2)}" height="${hgt - RULER - FOOT}" rx="14" fill="#fff"/>`);
+  $('#count').textContent = `Chord ${at + 1} of ${draft.steps.length}`; if (fresh !== null) { const c = $('#count'); c.classList.remove('bump'); c.offsetWidth; c.classList.add('bump'); } fresh = null;
   const foot = hgt - 4;
   svg.setAttribute('width', wide); svg.setAttribute('height', hgt);
-  svg.innerHTML = `<defs><linearGradient id="pick" x2="0" y2="1"><stop stop-color="#fff" stop-opacity=".20"/><stop offset=".5" stop-color="#fff" stop-opacity=".07"/><stop offset="1" stop-color="#fff" stop-opacity=".13"/></linearGradient>${COLORS.map((c, v) => `<radialGradient id="ball${v}" cx=".36" cy=".26" r=".85"><stop stop-color="#fff"/><stop offset=".38" stop-color="${c}"/><stop offset="1" stop-color="${['#b8435a', '#c06a1c', '#c99a1f', '#d9b98e'][v]}"/></radialGradient>`).join('')}</defs>
+  svg.innerHTML = `<defs><linearGradient id="pick" x2="0" y2="1"><stop stop-color="#fff" stop-opacity=".20"/><stop offset=".5" stop-color="#fff" stop-opacity=".07"/><stop offset="1" stop-color="#fff" stop-opacity=".13"/></linearGradient></defs>
 <g>${rows.join('')}</g><line x1="0" x2="${wide}" y1="${RULER}" y2="${RULER}" stroke="#fff" stroke-opacity=".16"/><g id="cam">${out.join('')}
 <g id="bar2"><path d="M0 14V${foot - 12}" stroke="#fff" stroke-width="9" stroke-opacity=".16" stroke-linecap="round"/><path d="M0 12V${foot - 10}" stroke="#fff" stroke-width="2.2"/><path d="M-8 4H8L0 16Z M-8 ${foot}H8L0 ${foot - 12}Z" fill="#fff" stroke="#fff" stroke-width="3" stroke-linejoin="round"/></g></g>`;
   place(); if (!session) read(at); labels();
@@ -1592,7 +1615,7 @@ function draw() {
 function place() { $('#cam')?.setAttribute('transform', `translate(${(-cam).toFixed(2)} 0)`); $('#bar2')?.setAttribute('transform', `translate(${xOf(pos).toFixed(2)} 0)`); }
 function labels() {
   const n = step().n[who], prev = at ? draft.steps[at - 1].n[who] : null, same = n !== null && prev === n;
-  $('#who').style.background = `radial-gradient(circle at 36% 26%,#fff,${COLORS[who]} 42%)`; $('#whatnote').textContent = `${WHO[who]} ${n === null ? 'off' : nameChord(step().n).names[who]}`;
+  $('#who').style.background = COLORS[who]; $('#whatnote').textContent = `${WHO[who]} ${n === null ? 'off' : (x => x + octave(n, x))(nameChord(step().n, tone).names[who])}`;
   $('#mute span').textContent = n === null ? 'Bring back' : 'Silence'; $('#up').disabled = n === null || n >= HIGH; $('#down').disabled = n === null || n <= LOW;
   $('#again').disabled = !same; $('#again').setAttribute('aria-pressed', !!(same && step().again?.[who]));
   const d = +step().d.toFixed(2); $('#beats b').textContent = d; $('#beats span').textContent = d === 1 ? 'beat' : 'beats';
@@ -1601,13 +1624,13 @@ function labels() {
 // The big chord name, plus who is grinding against whom.
 function read(i) {
   const s = draft.steps[i]; if (!s) return;
-  const c = nameChord(s.n), rubs = [];
+  const c = nameChord(s.n, tone), rubs = [];
   for (let a = 0; a < 4; a++) for (let b = a + 1; b < 4; b++) {
     if (s.n[a] === null || s.n[b] === null) continue;
     const gap = Math.abs(s.n[a] - s.n[b]) % 12, pair = `${WHO[b].toLowerCase()} ${c.names[b]} and ${WHO[a].toLowerCase()} ${c.names[a]}`;
     if (gap === 1) rubs.unshift(['Harsh clash: ' + pair, 1]); else if (gap === 11) rubs.push(['Soft clash: ' + pair, 0]);
   }
-  $('#bigchord').textContent = c.name; $('#words').textContent = c.words;
+  $('#bigchord').textContent = c.name; $('#bigchord').className = c.name.length > 7 ? 'long' : c.name.length > 5 ? 'mid' : ''; $('#words').textContent = c.words;
   $('#rub').textContent = rubs.length ? rubs[0][0] : 'No clashes'; $('#rub').className = rubs.length ? rubs[0][1] ? 'hard' : 'gentle' : '';
 }
 
@@ -1703,24 +1726,29 @@ function release(e) {
 svg.addEventListener('pointerup', release); svg.addEventListener('pointercancel', release);
 roll.addEventListener('wheel', e => { e.preventDefault(); fling = 0; camTo = null; letGo = performance.now(); cam = clamp(cam + (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY), 0, camMax()); }, { passive: false });
 
-function add() { change(() => { const s = copy(draft.steps.at(-1)); delete s.again; draft.steps.push(s); at = draft.steps.length - 1; }); }
+function add() { change(() => { const s = copy(draft.steps.at(-1)); delete s.again; draft.steps.push(s); fresh = at = draft.steps.length - 1; }); }
 const nudge = by => { const n = step().n[who]; if (n === null) return; change(() => step().n[who] = clamp(n + by, LOW, HIGH)); solo(); };
 const length = by => change(() => { const d = step().d; step().d = clamp(by > 0 ? (d < 1 ? 1 : Math.floor(d) + 1) : (d <= 1 ? 0.5 : Math.ceil(d) - 1), 0.5, 16); });
 const act = {
   up: () => nudge(1), down: () => nudge(-1), shorter: () => length(-1), longer: () => length(1), undo: back, cancel, store,
   mute: () => { change(() => { const s = step(); if (s.n[who] !== null) s.n[who] = null; else s.n[who] = draft.steps[at - 1]?.n[who] ?? draft.steps.find(q => q.n[who] !== null)?.n[who] ?? [50, 57, 65, 74][who]; }); solo(); },
   again: () => change(() => { const s = step(); s.again ||= [false, false, false, false]; s.again[who] = !s.again[who]; }),
-  split: () => change(() => { const s = step(), half = copy(s); s.d /= 2; half.d = s.d; delete half.again; draft.steps.splice(at + 1, 0, half); at++; }),
-  dupe: () => change(() => { const s = copy(step()); delete s.again; draft.steps.splice(at + 1, 0, s); at++; }),
+  split: () => change(() => { const s = step(), half = copy(s); s.d /= 2; half.d = s.d; delete half.again; draft.steps.splice(at + 1, 0, half); fresh = ++at; }),
+  dupe: () => change(() => { const s = copy(step()); delete s.again; draft.steps.splice(at + 1, 0, s); fresh = ++at; }),
   remove: () => change(() => draft.steps.splice(at, 1)),
   playdraft: () => { if (session) stop(); else { letGo = 0; start(pos); } },
   rewind: () => { letGo = 0; if (session) start(0); else { pos = 0; at = 0; draw(); camTo = 0; } },
   copytext: async () => {
-    const text = `${draft.name}, ${Math.round(draft.bpm)} beats a minute (beats, chord, pink, orange, yellow, white)\n` + draft.steps.map(s => { const c = nameChord(s.n); return [+s.d.toFixed(2), c.name.replace(/ /g, ''), ...s.n.map((n, v) => n === null ? '-' : c.names[v] + (Math.floor((n - (c.names[v].endsWith('♯') ? 1 : c.names[v].endsWith('♭') ? -1 : 0)) / 12) - 1) + (s.again?.[v] ? '*' : ''))].join(' '); }).join('\n');
+    const text = `${draft.name}, ${Math.round(draft.bpm)} beats a minute (beats, chord, pink, orange, yellow, white)\n` + draft.steps.map(s => { const c = nameChord(s.n, tone); return [+s.d.toFixed(2), c.name.replace(/ /g, ''), ...s.n.map((n, v) => n === null ? '-' : c.names[v] + octave(n, c.names[v]) + (s.again?.[v] ? '*' : ''))].join(' '); }).join('\n');
     try { await navigator.clipboard.writeText(text); $('#copytext').textContent = 'Copied'; } catch { $('#copytext').textContent = 'Couldn’t copy'; }
     setTimeout(() => $('#copytext').textContent = 'Copy as text', 1600);
   },
 };
+// A tapped button lights up white, and stays lit just long enough to see from under a finger.
+let lit = null, litAt = 0;
+const dim = () => { const b = lit; lit = null; if (b) setTimeout(() => { if (b !== lit) b.classList.remove('hit'); }, Math.max(0, 170 - (performance.now() - litAt))); };
+E.addEventListener('pointerdown', e => { const b = e.target.closest('button'); dim(); if (b && !b.disabled) { lit = b; litAt = performance.now(); b.classList.add('hit'); } });
+['pointerup', 'pointercancel'].forEach(n => addEventListener(n, dim));
 Object.keys(act).forEach(id => $('#' + id).addEventListener('click', act[id]));
 $('#trackname').addEventListener('change', e => { const name = e.target.value.trim() || 'My track'; e.target.value = name; if (name !== draft.name) change(() => draft.name = name); });
 $('#speed').addEventListener('input', e => $('#bpm').textContent = e.target.value);
@@ -1736,9 +1764,9 @@ E.addEventListener('keydown', e => {
 });
 new ResizeObserver(() => { if (draft) { draw(); cam = clamp(cam, 0, camMax()); } }).observe(roll);
 // A small still of the editor, so the section explains itself.
-$('#demo').innerHTML = `<defs>${COLORS.map((c, v) => `<radialGradient id="toy${v}" cx=".36" cy=".26" r=".85"><stop stop-color="#fff"/><stop offset=".4" stop-color="${c}"/></radialGradient>`).join('')}</defs>` + [[118, 134, 118, 112, 118], [92, 84, 92, 84, 92], [62, 54, 44, 54, 62], [30, 30, 20, 34, 24]].map((ys, v) => {
+$('#demo').innerHTML = [[118, 134, 118, 112, 118], [92, 84, 92, 84, 92], [62, 54, 44, 54, 62], [30, 30, 20, 34, 24]].map((ys, v) => {
   const x = i => 40 + i * 140; let d = `M-60 ${ys[0]}`; ys.forEach((y, i) => d += `L${x(i) + 88} ${y}` + (i < 4 ? `C${x(i) + 116} ${y} ${x(i) + 112} ${ys[i + 1]} ${x(i + 1)} ${ys[i + 1]}` : ''));
-  return `<g fill="none" stroke="${COLORS[v]}" stroke-linecap="round"><path d="${d}" stroke-width="10" stroke-opacity=".16"/><path d="${d}" stroke-width="3"/></g>` + ys.map((y, i) => `<circle cx="${x(i)}" cy="${y}" r="${v === 3 && i === 2 ? 13 : 10}" fill="url(#toy${v})"/>`).join('');
+  return `<g fill="none" stroke="${COLORS[v]}" stroke-linecap="round"><path d="${d}" stroke-width="10" stroke-opacity=".16"/><path d="${d}" stroke-width="3"/></g>` + ys.map((y, i) => `<circle cx="${x(i)}" cy="${y}" r="${v === 3 && i === 2 ? 13 : 10}" fill="${COLORS[v]}"/>`).join('');
 }).join('') + `<circle cx="320" cy="20" r="17" fill="none" stroke="#fff" stroke-width="2"/><path d="M345 13l6-7 6 7M345 27l6 7 6-7" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`;
 $('#newtrack').addEventListener('click', startNew);
 
