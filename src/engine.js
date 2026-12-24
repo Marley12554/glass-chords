@@ -222,31 +222,44 @@ function prepare(p) {
     if (name !== '.') shown = prettyChord(name);
     add(+beats, shown, name === '.', notes.map(n => n === '-' ? null : toMidi(n)), notes.map(n => n.replace(/\d/, '').replace('#', '♯').replace('b', '♭')));
   });
-  const cs = p.chords, last = cs.length - 1;
-  p.length = t + TAIL * 0.4 + BREATH;
-  p.end = Math.max(t * 0.5, t - TAIL * 0.6); // where the final chord starts to fade
+  p.total = t;
+  const all = p.chords.flatMap(c => c.notes).filter(n => n !== null);
+  p.low = Math.min(...all, 74); p.high = Math.max(...all, p.low + 5);
+  return arrange(p);
+}
+// Works out what each voice does. Played once, the last chord fades away. Looped (`round`), the last
+// chord leads straight back into the first, on the beat, the way any other chord change does.
+let looping = false;
+function arrange(p, round = looping) {
+  const cs = p.chords, last = cs.length - 1, t = p.total;
+  p.round = round;
+  p.length = round ? t : t + TAIL * 0.4 + BREATH;
+  p.end = round ? Infinity : Math.max(t * 0.5, t - TAIL * 0.6); // where the final chord starts to fade
+  const gap = c => Math.min(0.1, c.d * 0.25); // the breath before a note is sung again
   p.voices = Array.from({ length: N }, (_, v) => {
     const moves = [], shakes = [], spans = []; let sung = null; // spans: when this voice is sounding at all
     cs.forEach((c, i) => {
-      const n = c.notes[v], next = i < last ? cs[i + 1] : null, before = i > 0 ? cs[i - 1].notes[v] : null;
+      const n = c.notes[v], next = i < last ? cs[i + 1] : round ? cs[0] : null, before = i > 0 ? cs[i - 1].notes[v] : null;
       if (n === null) { if (before !== null) spans.at(-1)[1] = c.t; return; }
       if (before === null) { spans.push([c.t, Infinity]); if (sung !== null && sung !== n) moves.push({ t: c.t, g: 0.01, from: sung, n }); }
       else if (before !== n) moves.push({ t: c.t, g: Math.min(p.glide, cs[i - 1].d * 0.4), from: before, n });
-      else if (c.again?.[v]) { spans.at(-1)[1] = c.t - Math.min(0.1, cs[i - 1].d * 0.25); spans.push([c.t, Infinity]); } // same note, sung again
+      else if (c.again?.[v] || p.replay) { spans.at(-1)[1] = c.t - gap(cs[i - 1]); spans.push([c.t, Infinity]); } // same note, sung again
       sung = n;
       if (next && next.notes[v] !== null && next.notes[v] !== n) {
         const off = c.t + c.d - Math.min(p.glide, c.d * 0.4), on = before === n ? c.t + 0.15 : c.t + c.d * 0.48;
         if (off - on > 0.2) shakes.push([on, off]);
       } else if (!next) shakes.push([c.t + c.d * (v === p.lead ? 0.3 : 0.52), p.length]);
+      if (round && i === last) { // round the corner
+        const m = cs[0].notes[v];
+        if (m === null) spans.at(-1)[1] = t; else if (m !== n) moves.push({ t, g: Math.min(p.glide, c.d * 0.4), from: n, n: m }); else if (cs[0].again?.[v] || p.replay) spans.at(-1)[1] = t - gap(c);
+      }
     });
     const joined = shakes.reduce((out, [on, off]) => { const prev = out.at(-1); if (prev && on - prev[1] < 0.2) prev[1] = off; else out.push([on, off]); return out; }, []);
     return { start: cs.find(c => c.notes[v] !== null)?.notes[v] ?? 60, on: spans[0]?.[0] ?? 0, spans, moves, shakes: joined };
   });
-  const all = cs.flatMap(c => c.notes).filter(n => n !== null);
-  p.low = Math.min(...all, 74); p.high = Math.max(...all, p.low + 5);
   return p;
 }
-PIECES.forEach(prepare);
+PIECES.forEach(p => prepare(p));
 
 // Where a voice is at time t: pitch, vibrato in semitones, loudness, seconds since it landed.
 // The audio below is automated with these same curves, so the picture is the sound.
@@ -263,11 +276,12 @@ function voiceAt(piece, v, t) {
   for (const [on, off] of voice.shakes) if (tt > on) depth = tt < off ? 1 - Math.exp(-(tt - on) / VIB_IN) : Math.exp(-(tt - off) / VIB_OUT);
   o.vib = depth * Math.sin(2 * Math.PI * piece.vib[0] * t) * piece.vib[1] / 100;
   let gate = 0;
-  if (t >= 0) for (const [on, off] of voice.spans) { if (tt < on) break; gate = tt < off ? 1 : Math.max(0, 1 - (tt - off) / 0.08); if (tt - on < o.age) o.age = tt - on; }
+  if (t >= 0 && (piece.round || t < L)) for (const [on, off] of voice.spans) { if (tt < on) break; gate = tt < off ? 1 : Math.max(0, 1 - (tt - off) / 0.08); if (tt - on < o.age) o.age = tt - on; }
   o.gate = tt > piece.end ? gate * Math.max(0, 1 - (tt - piece.end) / TAIL) : gate;
   return o;
 }
 function chordAt(piece, t) {
+  if (!piece.round && t >= piece.length) return piece.chords.length - 1;
   const tt = ((t % piece.length) + piece.length) % piece.length;
   let i = piece.chords.length - 1;
   while (i > 0 && piece.chords[i].t > tt) i--;
@@ -324,7 +338,7 @@ class Engine {
     for (const n in DRAWBARS) { const ph = n * 2.4; re[n] = DRAWBARS[n] / total * Math.cos(ph); im[n] = DRAWBARS[n] / total * Math.sin(ph); }
     return this.ctx.createPeriodicWave(re, im, { disableNormalization: true });
   }
-  play(piece, t0 = this.ctx.currentTime + 0.08) { return new Session(this, piece, t0); }
+  play(piece, t0 = this.ctx.currentTime + 0.08) { if (piece.round !== looping) arrange(piece); return new Session(this, piece, t0); }
 }
 
 const hz = m => 440 * 2 ** ((m - 69) / 12);
@@ -355,24 +369,39 @@ class Session {
       return { pitch: pitch.offset, shake: shake.gain, env: env.gain };
     });
   }
-  // Queue whole passes through the piece until absolute time T is covered.
-  scheduleTo(T) { while (this.t0 + this.loops * this.piece.length < T) this.pass(this.loops++); }
+  // Queue whole passes through the piece until absolute time T is covered. Without looping there is just one.
+  scheduleTo(T) { while ((!this.loops || this.piece.round) && this.t0 + this.loops * this.piece.length < T) this.pass(this.loops++); }
+  get over() { return !this.piece.round && this.ctx.currentTime > this.t0 + this.piece.length; }
+  // Looping was switched while this was sounding. Everything up to now stays as it was sung; the rest is queued afresh.
+  rearrange() {
+    clearTimeout(this.later);
+    const p = this.piece, now = this.ctx.currentTime, old = p.length, base = this.t0 + Math.max(0, Math.floor((now - this.t0) / old)) * old, tt = now - base;
+    if (p.round === looping || this.over) return;
+    if (p.round && tt > old - 0.5) { this.later = setTimeout(() => this.rearrange(), (old - tt) * 1000 + 40); return; } // already heading back to the top, so go round once more
+    const cuts = p.voices.map(voice => voice.moves.reduce((cut, m) => base + m.t - m.g < cut && base + m.t >= cut ? base + m.t + 0.002 : cut, now + 0.03)); // never break off a slide halfway
+    arrange(p);
+    this.t0 = p.round && tt > p.length - 0.1 ? now + 0.1 - p.length : base; this.loops = 0;
+    this.lines.forEach((line, v) => Object.values(line).forEach(param => param.cancelScheduledValues(cuts[v])));
+    this.cuts = cuts; this.scheduleTo(now + 3);
+  }
   pass(k) {
     const { piece } = this, b = this.t0 + k * piece.length, STEPS = 14;
     piece.voices.forEach((voice, v) => {
-      const { pitch, shake, env } = this.lines[v], cents = n => (n - voice.start) * 100;
-      pitch.setValueAtTime(0, b);
+      const { pitch, shake, env } = this.lines[v], cents = n => (n - voice.start) * 100, cut = this.cuts?.[v] ?? -Infinity;
+      const aim = (param, to, time, ease) => { if (time >= cut) param.setTargetAtTime(to, time, ease); };
+      if (b >= cut) pitch.setValueAtTime(0, b);
       voice.moves.forEach(m => {
+        if (b + m.t - m.g < cut) return;
         pitch.setValueAtTime(cents(m.from), b + m.t - m.g);
         for (let i = 1; i <= STEPS; i++) pitch.linearRampToValueAtTime(cents(m.from + (m.n - m.from) * ease(i / STEPS)), b + m.t - m.g + m.g * i / STEPS);
       });
-      voice.shakes.forEach(([on, off]) => { shake.setTargetAtTime(1, b + on, VIB_IN); shake.setTargetAtTime(0, b + off, VIB_OUT); });
-      voice.spans.forEach(([on, off]) => { env.setTargetAtTime(1, b + on, 0.03); if (off < piece.end) env.setTargetAtTime(0, b + off, 0.022); });
-      env.setTargetAtTime(0, b + piece.end, TAIL * 0.3);
+      voice.shakes.forEach(([on, off]) => { aim(shake, 1, b + on, VIB_IN); aim(shake, 0, b + off, VIB_OUT); });
+      voice.spans.forEach(([on, off]) => { aim(env, 1, b + on, 0.03); if (off < piece.end) aim(env, 0, b + off, 0.022); });
+      if (!piece.round) env.setTargetAtTime(0, Math.max(b + piece.end, cut), TAIL * 0.3);
     });
   }
   stop(fade = 1.1) {
-    const now = this.ctx.currentTime, g = this.out.gain;
+    clearTimeout(this.later); const now = this.ctx.currentTime, g = this.out.gain;
     g.cancelScheduledValues(now); g.setValueAtTime(g.value, now); g.setTargetAtTime(0, now, fade / 4);
     this.sources.forEach(s => s.stop(now + fade * 1.6));
     setTimeout(() => { this.toDry.disconnect(); this.toWet.disconnect(); }, fade * 2000 + 500);

@@ -26,13 +26,13 @@ const nameTags = [...document.querySelectorAll('#names span')], comingTags = [..
 // ---------- Playing ----------
 let editing = false, engine = null, live = null, clock = 0, lastChord = -1;
 const visuals = [];   // what the sky is drawing: the playing piece, plus any that are fading out
-const ghost = { piece: PIECES[0], now: 12, alpha: 1, level: 0.6 }; // a silent one, so the stage is never empty
+const ghost = { piece: arrange({ ...PIECES[0] }, true), now: 12, alpha: 1, level: 0.6 }; // a silent one, so the stage is never empty
 const HINT = $('#how').textContent;
 function wake() {
   if (!engine) {
     const AC = window.AudioContext || window.webkitAudioContext;
     engine = new Engine(new AC({ latencyHint: 'balanced' }));
-    setVolume();
+    setVolume(); speaker?.attach();
   }
   return engine;
 }
@@ -57,21 +57,38 @@ function halt(fade) {
   live = null; setSky(skyChoice);
   $('#title').textContent = 'Glass chords'; $('#how').textContent = HINT; $('#chord').textContent = '';
 }
-setInterval(() => { if (live) live.session.scheduleTo(engine.ctx.currentTime + 3); }, 250);
+setInterval(() => { if (!live) return; if (live.session.over) halt(1.4); else live.session.scheduleTo(engine.ctx.currentTime + 3); }, 250);
+// Looping is one setting for the whole app, with a button on the main page and one in the editor.
+let onLoop = null;
+function setLoop(on) {
+  looping = on; store.set('loop', on ? 1 : '');
+  PIECES.forEach(p => { if (p !== live?.piece) arrange(p); }); live?.session.rearrange(); onLoop?.();
+  document.querySelectorAll('.loop').forEach(b => { b.setAttribute('aria-pressed', on); b.title = on ? 'Loop is on' : 'Loop is off'; });
+}
+document.querySelectorAll('.loop').forEach(b => b.addEventListener('click', () => { setLoop(!looping); miniDirty = true; }));
+setLoop(!!store.get('loop'));
 addEventListener('keydown', e => { if (e.key === 'Escape') halt(1.4); });
 
-// iOS freezes a backgrounded app mid-sound and buzzes the last scrap over and over. So fade to true
-// silence the instant the app is leaving, then pause. Coming back picks the music up where it stopped.
+// When an installed iPhone app is left, iOS cuts Web Audio off mid-sound and holds the last scrap as a buzz,
+// before the page is even told. A media stream played by an <audio> element isn't cut off that way, so on iOS
+// the sound goes out through one. That leaves time to fade to true silence and pause properly.
 // Other systems let a page keep playing in the background, so they are left alone.
+let speaker = null;
 if ('standalone' in navigator) {
-  let nap = 0;
+  let nap = 0, away = false, direct = false;
+  const plug = on => { if (on === direct) return; direct = on; on ? engine.gate.connect(engine.ctx.destination) : engine.gate.disconnect(engine.ctx.destination); };
+  const speak = () => speaker.play().then(() => plug(false), () => plug(true)); // if iOS says no, sound still comes out the ordinary way until the next touch
+  speaker = { el: null, play() { return this.el.play(); }, attach() {
+    const out = engine.ctx.createMediaStreamDestination(); engine.gate.disconnect(); engine.gate.connect(out);
+    this.el = new Audio(); this.el.setAttribute('playsinline', ''); this.el.srcObject = out.stream; speak();
+  } };
   const gate = (to, secs) => { const g = engine.gate.gain, now = engine.ctx.currentTime; g.cancelScheduledValues(now); g.setValueAtTime(g.value, now); g.linearRampToValueAtTime(to, now + secs); };
-  const leave = () => { if (!engine) return; gate(0, 0.012); clearTimeout(nap); nap = setTimeout(() => engine.ctx.suspend(), 60); };
-  const back = () => { clearTimeout(nap); if (!engine || document.hidden) return; engine.ctx.resume().catch(() => {}); gate(1, 0.25); };
+  const leave = () => { if (!engine) return; if (!away) gate(0, 0.02); away = true; clearTimeout(nap); nap = setTimeout(() => { if (away) { speaker.el.pause(); engine.ctx.suspend(); } }, 160); };
+  const back = () => { clearTimeout(nap); if (!engine || document.hidden) return; away = false; engine.ctx.resume().catch(() => {}); if (speaker.el.paused) speak(); gate(1, 0.25); };
   document.addEventListener('visibilitychange', () => document.hidden ? leave() : back());
   addEventListener('pagehide', leave); addEventListener('pageshow', back);
-  // If iOS wants a touch before it lets sound start again, any touch will do.
-  addEventListener('pointerup', () => { if (engine && engine.ctx.state !== 'running') back(); }, true);
+  // Any touch puts things right if iOS wanted one before letting sound start again.
+  ['pointerup', 'click'].forEach(n => addEventListener(n, () => { if (engine && !document.hidden && (away || speaker.el.paused || engine.ctx.state !== 'running')) back(); }, true));
 }
 
 const volume = $('#volume');
@@ -175,7 +192,7 @@ panes.forEach(wire);
 
 // ---------- What the editor needs from here ----------
 globalThis.GlassApp = {
-  engine: wake, halt,
+  engine: wake, halt, set onLoop(fn) { onLoop = fn; },
   setEditing(on, glass = []) { editing = on; desk = glass.map(el => Object.assign(paneFor(el), { calm: +el.dataset.pane, sx: 1, sy: 1 })); page.style.visibility = on ? 'hidden' : ''; if (!on) { miniDirty = true; layout(); } },
   // Adds a track, or changes one that is already here without moving its tile.
   setPiece(piece) {
@@ -421,7 +438,7 @@ function chordLines(vis) {
   const { piece, now, speed, headX } = vis, out = [], L = piece.length, left = stage.x - stage.w / 2, right = left + stage.w;
   for (let loop = Math.max(0, Math.floor((now - (headX - left) / speed) / L)); ; loop++) {
     for (const c of piece.chords) { const x = headX + (loop * L + c.t - now) * speed; if (x > right) return out; if (x > left && !c.same) out.push({ x, name: c.name }); }
-    if (loop > now / L + 4) return out;
+    if (!piece.round || loop > now / L + 4) return out;
   }
 }
 
@@ -506,7 +523,7 @@ function draw(dt) {
   const dots = [];
   panes.forEach(p => {
     const m = p.piece && minis.find(x => x.piece === p.piece); if (!m) return;
-    const on = live?.piece === p.piece && live.now > 0, head = on ? Math.min(1, live.now % p.piece.length / lastSound(p.piece)) : -1;
+    const on = live?.piece === p.piece && live.now > 0, head = on ? Math.min(1, (p.piece.round ? live.now % p.piece.length : live.now) / lastSound(p.piece)) : -1;
     gl.uniform2f(u.U, p.x + p.dx, p.top + p.dy); gl.uniform2f(u.K, p.sx, p.sy); gl.uniform1f(u.head, head); gl.uniform1f(u.bright, 1 + 0.35 * p.hover);
     drawStrips(u, m.strips);
     if (on && p.top - p.h / 2 > clipTop) for (let v = 0; v < N; v++) { const o = voiceAt(p.piece, v, live.now); if (o.gate > 0.05) dots.push(p.x + p.dx + (-m.w / 2 + head * m.w) * p.sx, p.top + p.dy + (m.top + m.h * (1 - (o.n + o.vib * 2 - p.piece.low) / (p.piece.high - p.piece.low))) * p.sy, 20, 0, ...p.piece.rgb[v], 1); }

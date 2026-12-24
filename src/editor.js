@@ -13,15 +13,15 @@ const copy = x => JSON.parse(JSON.stringify(x));
 
 // A saved track, turned into something the player understands.
 function toPiece(t) {
-  return prepare({ id: t.id, mood: t.name, line: 'Made by you', about: 'Your own track, saved on this device', own: true, sky: t.sky || 'nebula', ownSky: t.sky === 'desert', beat: 60 / t.bpm, glide: t.glide ?? 0.4, vib: t.vib || [5.5, 28], lead: 2, wet: t.wet ?? 0.34, gain: t.gain ?? 1, colors: COLORS, steps: t.steps });
+  return prepare({ id: t.id, mood: t.name, line: 'Made by you', about: 'Your own track, saved on this device', own: true, sky: t.sky || 'nebula', ownSky: t.sky === 'desert', beat: 60 / t.bpm, glide: t.glide ?? 0.4, vib: t.vib || [5.5, 28], lead: 2, replay: !!t.replay, wet: t.wet ?? 0.34, gain: t.gain ?? 1, colors: COLORS, steps: t.steps });
 }
 const BUILTIN = new Set(PIECES.map(p => p.id)); // prebuilt tracks can be duplicated, never edited or deleted
 const newId = () => 'my-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
-const fromPiece = p => ({ id: p.id, name: p.mood, bpm: 60 / p.beat, sky: p.sky, glide: p.glide, vib: p.vib, wet: p.wet, gain: p.gain, steps: p.chords.map(c => ({ d: +(c.d / p.beat).toFixed(3), n: [...c.notes], ...(c.again ? { again: [...c.again] } : {}) })) });
+const fromPiece = p => ({ id: p.id, name: p.mood, bpm: 60 / p.beat, ...(p.replay ? { replay: true } : {}), sky: p.sky, glide: p.glide, vib: p.vib, wet: p.wet, gain: p.gain, steps: p.chords.map(c => ({ d: +(c.d / p.beat).toFixed(3), n: [...c.notes], ...(c.again ? { again: [...c.again] } : {}) })) });
 const trackOf = id => copy(tracks.find(t => t.id === id) || fromPiece(PIECES.find(p => p.id === id)));
 const valid = t => t && t.id && Array.isArray(t.steps) && t.steps.length && t.steps.every(s => s.d > 0 && Array.isArray(s.n) && s.n.length === 4);
 // What a track sounds like and is called, for telling whether anything really changed.
-const mark = t => JSON.stringify([t.name, +t.bpm.toFixed(3), t.steps.map(s => [+s.d.toFixed(3), s.n, s.again?.some(Boolean) ? s.again : 0])]);
+const mark = t => JSON.stringify([t.name, +t.bpm.toFixed(3), !!t.replay, t.steps.map(s => [+s.d.toFixed(3), s.n, s.again?.some(Boolean) ? s.again : 0])]);
 tracks = tracks.filter(valid);
 // For a short while prebuilt tracks could be edited in place. Any such version is kept, as a track of your own.
 if (tracks.some(t => BUILTIN.has(t.id))) { tracks.forEach(t => { if (BUILTIN.has(t.id)) { t.id = newId(); t.name = ('My ' + t.name).slice(0, 24); } }); save(); }
@@ -102,18 +102,19 @@ const f1 = x => x.toFixed(1);
 // Which octave a note is in, counted from how it is spelled (so C♭5 stays a 5, though it sounds as B4).
 const octave = (n, name) => Math.floor((n - (name.endsWith('♯') ? 1 : name.endsWith('♭') ? -1 : 0)) / 12) - 1;
 // The line one singer draws: flat while holding, a ripple when about to move, then a smooth slide.
+const resung = (i, v) => draft.replay || draft.steps[i].again?.[v];
 function lineOf(v) {
   let d = '';
   draft.steps.forEach((s, i) => {
     const n = s.n[v]; if (n === null) return;
-    const xa = X[i], xb = X[i + 1], w = xb - xa, y = yOf(n), prev = i ? draft.steps[i - 1].n[v] : null, next = draft.steps[i + 1], joins = prev !== null && !(prev === n && s.again?.[v]);
+    const xa = X[i], xb = X[i + 1], w = xb - xa, y = yOf(n), prev = i ? draft.steps[i - 1].n[v] : null, next = draft.steps[i + 1], joins = prev !== null && !(prev === n && resung(i, v));
     if (!joins) d += `M${f1(xa + 7)} ${f1(y)}`;
     const m = next ? next.n[v] : null, moves = m !== null && m !== n;
     if (moves) {
       const slide = Math.min(20, w * 0.36), from = prev === n ? xa + 24 : xa + Math.max(24, w * 0.48), to = xb - slide;
       if (to - from > 14) { d += `L${f1(from)} ${f1(y)}`; for (let x = from + 1.5; x <= to; x += 1.5) d += `L${f1(x)} ${f1(y + 2.8 * Math.min(1, (x - from) / 14, (to - x) / 6) * Math.sin((x - from) * 0.55))}`; }
       d += `L${f1(to)} ${f1(y)}C${f1(xb - slide * 0.45)} ${f1(y)} ${f1(xb - slide * 0.55)} ${f1(yOf(m))} ${f1(xb)} ${f1(yOf(m))}`;
-    } else d += `L${f1(m === null || next.again?.[v] ? xb - 7 : xb)} ${f1(y)}`;
+    } else d += `L${f1(m === null || resung(i + 1, v) ? xb - 7 : xb)} ${f1(y)}`;
   });
   return d;
 }
@@ -163,7 +164,8 @@ function labels() {
   const n = step().n[who], prev = at ? draft.steps[at - 1].n[who] : null, same = n !== null && prev === n;
   $('#who').style.background = COLORS[who]; $('#whatnote').textContent = `${WHO[who]} ${n === null ? 'off' : (x => x + octave(n, x))(nameChord(step().n, tone).names[who])}`;
   $('#mute span').textContent = n === null ? 'Bring back' : 'Silence'; $('#up').disabled = n === null || n >= HIGH; $('#down').disabled = n === null || n <= LOW;
-  $('#again').disabled = !same; $('#again').setAttribute('aria-pressed', !!(same && step().again?.[who]));
+  $('#again').disabled = !same || !!draft.replay; $('#again').setAttribute('aria-pressed', !!(same && resung(at, who)));
+  $('#replay').setAttribute('aria-checked', !!draft.replay);
   const d = +step().d.toFixed(2); $('#beats b').textContent = d; $('#beats span').textContent = d === 1 ? 'beat' : 'beats';
   $('#shorter').disabled = step().d <= 0.5; $('#longer').disabled = step().d >= 16; $('#split').disabled = step().d < 1; $('#remove').disabled = draft.steps.length < 2; $('#undo').disabled = !undo.length;
 }
@@ -193,7 +195,7 @@ class Solo {
 function solo() { const n = step().n[who]; if (session || n === null) return; app.engine().ctx.resume(); (held ||= new Solo(app.engine())).sing(n); }
 
 // ---------- Playing ----------
-function playhead() { const c = app.engine().ctx; return Math.max(0, (c.currentTime - (c.outputLatency || c.baseLatency || 0) - session.t0) % sessionPiece.length); }
+function playhead() { const c = app.engine().ctx; const t = Math.max(0, c.currentTime - (c.outputLatency || c.baseLatency || 0) - session.t0); return sessionPiece.round ? t % sessionPiece.length : t; }
 function start(from = 0) {
   if (session) session.stop(0.1); else held?.hush();
   sessionPiece = toPiece(draft); const ctx = app.engine().ctx; ctx.resume(); const now = ctx.currentTime; if (from >= beats() - 0.05) from = 0;
@@ -202,7 +204,11 @@ function start(from = 0) {
   $('#playdraft').setAttribute('aria-pressed', 'true'); $('#playdraft').setAttribute('aria-label', 'Pause');
 }
 function stop(fade = 0.4) { if (!session) return; session.stop(fade); session = null; $('#playdraft').setAttribute('aria-pressed', 'false'); $('#playdraft').setAttribute('aria-label', 'Play from the bar'); if (draft) read(at); }
-setInterval(() => session?.scheduleTo(app.engine().ctx.currentTime + 3), 250);
+setInterval(() => {
+  if (!session) return; if (!session.over) return session.scheduleTo(app.engine().ctx.currentTime + 3);
+  stop(1.4); if (hand) return; pos = 0; at = 0; draw(); camTo = 0; // the song is done: back to the top, ready to play again
+}, 250);
+app.onLoop = () => session?.rearrange();
 // Runs every frame: the bar follows the music, and the roll follows the bar.
 let last = 0, lastRead = -1;
 function tick(ms) {
@@ -278,6 +284,7 @@ const length = by => change(() => { const d = step().d; step().d = clamp(by > 0 
 const act = {
   up: () => nudge(1), down: () => nudge(-1), shorter: () => length(-1), longer: () => length(1), undo: back, cancel, store,
   mute: () => { change(() => { const s = step(); if (s.n[who] !== null) s.n[who] = null; else s.n[who] = draft.steps[at - 1]?.n[who] ?? draft.steps.find(q => q.n[who] !== null)?.n[who] ?? [50, 57, 65, 74][who]; }); solo(); },
+  replay: () => change(() => draft.replay = !draft.replay),
   again: () => change(() => { const s = step(); s.again ||= [false, false, false, false]; s.again[who] = !s.again[who]; }),
   split: () => change(() => { const s = step(), half = copy(s); s.d /= 2; half.d = s.d; delete half.again; draft.steps.splice(at + 1, 0, half); fresh = ++at; }),
   dupe: () => change(() => { const s = copy(step()); delete s.again; draft.steps.splice(at + 1, 0, s); fresh = ++at; }),
@@ -285,9 +292,9 @@ const act = {
   playdraft: () => { if (session) stop(); else { letGo = 0; start(pos); } },
   rewind: () => { letGo = 0; if (session) start(0); else { pos = 0; at = 0; draw(); camTo = 0; } },
   copytext: async () => {
-    const text = `${draft.name}, ${Math.round(draft.bpm)} beats a minute (beats, chord, pink, orange, yellow, white)\n` + draft.steps.map(s => { const c = nameChord(s.n, tone); return [+s.d.toFixed(2), c.name.replace(/ /g, ''), ...s.n.map((n, v) => n === null ? '-' : c.names[v] + octave(n, c.names[v]) + (s.again?.[v] ? '*' : ''))].join(' '); }).join('\n');
+    const text = `${draft.name}, ${Math.round(draft.bpm)} beats a minute${draft.replay ? ', held notes replay every step' : ''} (beats, chord, pink, orange, yellow, white)\n` + draft.steps.map(s => { const c = nameChord(s.n, tone); return [+s.d.toFixed(2), c.name.replace(/ /g, ''), ...s.n.map((n, v) => n === null ? '-' : c.names[v] + octave(n, c.names[v]) + (s.again?.[v] ? '*' : ''))].join(' '); }).join('\n');
     try { await navigator.clipboard.writeText(text); $('#copytext').textContent = 'Copied'; } catch { $('#copytext').textContent = 'Couldn’t copy'; }
-    setTimeout(() => $('#copytext').textContent = 'Copy as text', 1600);
+    setTimeout(() => $('#copytext').textContent = 'Copy text', 1600);
   },
 };
 // A tapped button lights up white, and stays lit just long enough to see from under a finger.
