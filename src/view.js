@@ -38,13 +38,14 @@ function play(piece) {
   visuals.push(live); clock = engine.ctx.currentTime; lastChord = -1;
   $('#play-' + piece.id).setAttribute('aria-pressed', 'true');
   $('#title').textContent = piece.mood; $('#how').textContent = piece.about;
-  if (skyChoice === 'auto') setSky(piece.sky);
+  if (skyChoice === 'auto' || piece.ownSky) setSky(piece.sky); else setSky(skyChoice);
 }
 function halt(fade) {
   if (!live) return;
   live.session.stop(fade); live.playing = false;
   $('#play-' + live.piece.id).setAttribute('aria-pressed', 'false');
-  live = null; $('#title').textContent = 'Glass chords'; $('#how').textContent = HINT; $('#chord').textContent = '';
+  live = null; if (skyChoice !== 'auto') setSky(skyChoice);
+  $('#title').textContent = 'Glass chords'; $('#how').textContent = HINT; $('#chord').textContent = '';
 }
 setInterval(() => { if (live) live.session.scheduleTo(engine.ctx.currentTime + 3); }, 250);
 addEventListener('keydown', e => { if (e.key === 'Escape') halt(1.4); });
@@ -285,9 +286,9 @@ let minis = [];
 const lastSound = p => p.round ? p.length : p.end + TAIL * 0.5;
 function buildMinis() {
   miniDirty = false; minis = []; vn = 0;
-  const tile = panes.find(p => p.piece), w = tile.w - 34, top = -tile.h / 2 + 22, text = Math.max(...[...document.querySelectorAll('#tiles span')].map(s => s.offsetHeight + parseFloat(getComputedStyle(s).bottom))), h = Math.max(24, tile.h - text - 34), M = 150;
+  const tiles = panes.filter(p => p.piece), tile = tiles[0], top = -tile.h / 2 + 22, text = Math.max(...[...document.querySelectorAll('#tiles span')].map(s => s.offsetHeight + parseFloat(getComputedStyle(s).bottom))), h = Math.max(24, tile.h - text - 34), M = 150;
   PIECES.forEach(piece => {
-    const strips = [], end = lastSound(piece);
+    const strips = [], end = lastSound(piece), w = tiles.find(p => p.piece === piece).w - 34;
     for (let v = 0; v < N; v++) {
       const first = vn; let py = null;
       for (let i = 0; i <= M; i++) {

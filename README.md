@@ -1,6 +1,6 @@
 # Glass chords
 
-Twelve slow organ progressions on liquid glass tiles, telling one story from Tragedy to Acceptance.
+Twelve slow organ progressions on liquid glass tiles, telling one story from Tragedy to Acceptance, plus one in the desert.
 
 - `src/` is the source: `engine.js` (scores and organ), `skies.js` (backgrounds), `view.js` (drawing), `update.js` and `sw.js` (updates and offline use).
 - `docs/` is the built app that GitHub Pages serves. Don't edit it by hand.

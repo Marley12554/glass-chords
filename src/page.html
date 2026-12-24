@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Glass chords</title>
-<meta name="claude:search" content="Twelve slow organ progressions, each a tile of refracting liquid glass, that tell one story from Tragedy to Acceptance. Click a tile and four organ voices hold, slide and tremble while coloured lines draw their pitch, with upcoming notes and chord names approaching from the right. Each piece is built on a historic pattern such as La Folia or Pachelbel’s Canon. Six animated backgrounds. An ambient music toy and chord progression player.">
+<meta name="claude:search" content="Thirteen slow organ progressions, each a tile of refracting liquid glass, that tell one story from Tragedy to Acceptance. Click a tile and four organ voices hold, slide and tremble while coloured lines draw their pitch, with upcoming notes and chord names approaching from the right. Each piece is built on a historic pattern such as La Folia or Pachelbel’s Canon. Seven animated backgrounds, including a desert with dunes and two moons. An ambient music toy and chord progression player.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&display=swap">
@@ -43,7 +43,7 @@ button,input{font:inherit;color:inherit}
 #volume::-moz-range-thumb{width:22px;height:16px;border:0;border-radius:9px;background:#fff}
 #volume:focus-visible{outline:2px solid #fff;outline-offset:-6px;border-radius:12px}
 
-#now{position:absolute;z-index:2;left:var(--side);top:calc(14px + var(--sat));max-width:calc(100vw - 2*var(--side) - 600px)}
+#now{position:absolute;z-index:2;left:var(--side);top:calc(14px + var(--sat));max-width:calc(100vw - 2*var(--side) - 640px)}
 #now h1{margin:0;font-weight:500;font-size:34px;line-height:1.1;letter-spacing:-.02em;white-space:nowrap}
 #now p{margin:3px 0 0;font-size:15px;line-height:1.3;color:var(--soft);text-wrap:balance}
 #stage{position:absolute;z-index:2;left:var(--side);right:var(--side);top:calc(var(--top) + var(--sat));height:var(--stage);border-radius:30px;overflow:hidden;pointer-events:none;text-shadow:none}
@@ -52,6 +52,7 @@ button,input{font:inherit;color:inherit}
 #coming span{color:rgba(255,255,255,.78);font-size:15px}
 
 #tiles{list-style:none;margin:0;padding:0;display:grid;gap:14px;grid-template-columns:repeat(4,minmax(0,1fr))}
+#tiles li:last-child{grid-column:1/-1}
 #tiles button{position:relative;display:block;width:100%;height:clamp(144px,16vh,184px);border:0;background:none;padding:0 18px 14px;text-align:left;cursor:pointer;border-radius:30px;will-change:transform;-webkit-tap-highlight-color:transparent;outline:0;touch-action:manipulation;text-shadow:inherit}
 #tiles button:focus-visible{outline:2.5px solid #fff;outline-offset:4px}
 #tiles span{position:absolute;left:20px;right:54px;bottom:15px;display:block}

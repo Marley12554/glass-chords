@@ -180,5 +180,46 @@ const SKIES = [
         float g=smoothstep(.60-.14*path,.80,wv)*path, g2=smoothstep(.70,.86,wv);
         c+=vec3(.95,.97,.92)*g*(.95+.5*E)+vec3(.20,.33,.55)*g2*.22; c+=vec3(.35,.5,.75)*exp(-d*60.)*.18; }
       return c; }`
+  },
+  {
+    id: 'desert', name: 'Desert', dot: 'linear-gradient(168deg,#3d4a78 6%,#e9a06a 40%,#ffd9a0 50%,#c8662f 54%,#7a2f1c 92%)',
+    soft: `vec3 soft(vec2 p){
+      float y=p.y; vec2 s=vec2(-.13,.02); float l=length(p-s);
+      vec3 c=mix(vec3(1.15,.62,.30),vec3(.72,.34,.27),smoothstep(-.02,.18,y)); c=mix(c,vec3(.24,.19,.33),smoothstep(.12,.36,y)); c=mix(c,vec3(.05,.07,.19),smoothstep(.30,.58,y));
+      c+=vec3(1.2,.62,.24)*(exp(-l*6.)*.75+exp(-l*2.2)*.28)*(1.+.35*E);
+      float w=fbm(vec2(p.x*1.1+T*.05,y*6.5)+.5*fbm3(vec2(p.x*2.,y*5.))); // long veils of dust in the air
+      c=mix(c,vec3(1.05,.52,.30),smoothstep(.50,.82,w)*.45*smoothstep(.46,.02,y));
+      return c; }`,
+    crisp: `
+    vec3 crisp(vec2 px,vec2 p,vec3 c){
+      float e=1.5/R.y, asp=clamp(R.x/R.y,.45,1.6);
+      c+=(stars(px,40.,.8,.28,3.,.55)*.6+stars(px,110.,1.4,.34,23.,.95))*smoothstep(.20,.42,p.y);
+      vec2 m1=p-vec2(asp*.27,.395), m2=p-vec2(asp*.27-.085,.44); // two moons, lit from the horizon
+      float a1=smoothstep(.040+e,.040-e,length(m1)), a2=smoothstep(.017+e,.017-e,length(m2));
+      c=mix(c,vec3(1.35,1.05,.86)*(.35+.65*smoothstep(-.03,.03,dot(m1,normalize(vec2(-.6,-.8)))))*(.86+.2*n(m1*70.)),a1*.92);
+      c=mix(c,vec3(1.1,.98,1.02)*(.3+.7*smoothstep(-.012,.012,dot(m2,normalize(vec2(-.6,-.8))))),a2*.85);
+      vec2 s=vec2(-.13,.02); float l=length(p-s); c=mix(c,vec3(3.2,2.2,1.15),smoothstep(.050+e,.050-e,l));
+      for(int i=0;i<5;i++){ float k=float(i), f=k/4.;
+        float sc=mix(4.2,.95,f), x=p.x*sc+T*mix(.020,.085,f)*sc+k*13.7, id=floor(x), u=fract(x);
+        float a=h(vec2(id,k)), b=h(vec2(id+1.,k)), pk=.66; // each dune: a long slope up to a sharp crest, then a steep drop
+        float shape=u<pk?mix(0.,1.,pow(u/pk,1.7)):pow(1.-(u-pk)/(1.-pk),1.35);
+        float roll=n(vec2(x*.45,k*7.))-.5;
+        float top=mix(-.015,-.36,f)+(shape*(.42+.58*a)*.20+roll*.15)*mix(.30,1.,f);
+        float d=top-p.y, m=smoothstep(-e,e,d); if(m<=0.) continue;
+        // The steep side is in shadow: a face that starts wide at the crest line and closes to a point further down.
+        float dd=d*sc, reach=mix(.30,.62,b)*mix(.8,1.,f), z=clamp(dd/reach,0.,1.), wind=.05*sin(dd*11.+a*6.)*z;
+        float crest=pk-.30*z*(.4+.6*a)+wind, foot=mix(.995,crest,pow(z,1.25)), soft_=.006+dd*.05;
+        float lit=1.-smoothstep(crest-soft_,crest+soft_,u)*(1.-smoothstep(foot-soft_-.01,foot+.002,u))*(1.-smoothstep(.75,1.,z));
+        float near=exp(-abs(p.x-s.x)*1.3);
+        vec3 sun=mix(vec3(1.02,.50,.26),vec3(.70,.27,.115),f)*(1.+.40*near), shade=mix(vec3(.55,.24,.20),vec3(.13,.045,.055),f);
+        float rip=sin((dd*150.+n(vec2(x*7.,dd*16.))*7.+x*24.)*mix(.5,1.,f)); // wind ripples
+        vec3 q=mix(shade,sun*(1.-.58*smoothstep(0.,.60,dd)),lit*.92); q*=1.+.075*rip*smoothstep(.03,.16,dd)*f*(.4+.6*lit);
+        q+=vec3(1.3,.75,.36)*exp(-d*mix(260.,120.,f))*(.20+.6*near)*(1.-.35*f); // the crest catches the sun
+        q=mix(q,vec3(1.02,.50,.29),(1.-f)*.50*(1.-.3*E)); // haze with distance
+        float blow=exp(-abs(d-.004)*90.)*smoothstep(.45,.85,fbm3(vec2(x*5.+t*.9,d*60.+k)))*(.3+.7*E); q+=vec3(1.,.62,.36)*blow*.35*f;
+        c=mix(c,q,m); }
+      vec2 up=px+vec2(t*46.,sin(t*.5+px.x*.008)*14.); // grains carried on the wind
+      c+=vec3(1.,.66,.36)*(stars(up,64.,30.,.36,5.,.8).r*.45+stars(up*vec2(1.,1.15),170.,60.,.36,9.,1.5).r*.5)*smoothstep(.30,-.10,p.y);
+      return c*.88; }`
   }
 ];
