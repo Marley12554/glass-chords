@@ -93,12 +93,15 @@ let W = 1, H = 1, clipTop = 300, miniDirty = true;
 const stage = panes.find(p => p.stage);
 // iOS can move things after launch (the status bar area, the screen height) without a resize event,
 // so the page's real shape is compared every frame and the glass follows whatever changed.
-let shape = '';
+let shape = '', tall = false, budget = 6; // budget: at most 6 catch-up layouts at once, refilled at 2 a second
 const measure = () => [innerWidth, innerHeight, $('#bar').offsetTop, stage.el.offsetTop, stage.el.offsetHeight, page.offsetTop, page.clientHeight, list.offsetHeight].join();
 function layout() {
   // An installed iPhone app can report a screen that is short by exactly the status bar.
-  const short = screen.height - innerHeight, bar = $('#bar').offsetTop - 16;
-  if (navigator.standalone && innerHeight > innerWidth && bar > 0 && Math.abs(short - bar) < 4) root.style.setProperty('--full', screen.height + 'px'); else root.style.removeProperty('--full');
+  // Asking for the full height makes iOS grow the screen, so once asked, never take it back:
+  // undoing it shrinks the screen again and the two fight forever. Only turning the phone resets it.
+  const upright = innerHeight > innerWidth, short = screen.height - innerHeight, bar = $('#bar').offsetTop - 16;
+  if (tall && !upright) { tall = false; root.style.removeProperty('--full'); }
+  else if (!tall && navigator.standalone && upright && bar > 0 && Math.abs(short - bar) < 4) { tall = true; root.style.setProperty('--full', screen.height + 'px'); }
   W = innerWidth; H = $('#gl').clientHeight || innerHeight;
   $('#run').style.height = Math.max(0, list.offsetHeight - page.clientHeight) + 'px'; follow();
   panes.forEach(p => { p.el.style.transform = p.key = ''; const r = p.el.getBoundingClientRect(); Object.assign(p, { x: r.left + r.width / 2, y: r.top + r.height / 2 + (p.fixed ? 0 : scrolled), w: r.width, h: r.height, r: parseFloat(getComputedStyle(p.el).borderRadius) }); });
@@ -362,7 +365,8 @@ function frame(ms) {
   if (document.hasFocus() && ++frames > 40) { slow = mix(slow, dt, 0.05); if (slow > 0.026 && quality > 0.5) { quality *= 0.82; slow = 0.016; frames = 0; } }
 }
 function step(dt) {
-  if (measure() !== shape) layout();
+  budget = Math.min(6, budget + dt * 2);
+  if (budget >= 1 && measure() !== shape) { budget--; layout(); }
   follow();
   const move = calm.matches ? 0.25 : 1;
   time += dt;

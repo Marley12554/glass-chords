@@ -14,7 +14,9 @@ function say(text, action) {
   if (action) pill.addEventListener('click', action); else setTimeout(() => pill?.remove(), 3200);
   document.body.append(pill);
 }
-function switchOver() { session.set('glass-chords-updated', '1'); location.reload(); }
+// Each build gets one automatic reload, ever. If that somehow doesn't take, the app keeps running as it is.
+const tried = { get() { try { return localStorage.getItem('glass-chords-tried'); } catch { return 'unknown'; } }, set(v) { try { localStorage.setItem('glass-chords-tried', v); } catch {} } };
+function switchOver(build) { tried.set(build); session.set('glass-chords-updated', '1'); location.reload(); }
 
 async function check() {
   if (busy || !navigator.onLine) return;
@@ -27,7 +29,7 @@ async function check() {
       if (res.ok && html.includes(`BUILD = '${build}'`)) {
         if ('caches' in window) await (await caches.open(CACHE)).put(home, new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8' } }));
         // On a fresh launch, switch straight away. Never cut off someone who is already playing.
-        if (touched) say('New version ready. Tap to reload', switchOver); else switchOver();
+        if (touched || tried.get() === build || tried.get() === 'unknown') say('New version ready. Tap to reload', () => switchOver(build)); else switchOver(build);
       }
     }
   } catch { /* offline, or the server is busy: try again next time */ }

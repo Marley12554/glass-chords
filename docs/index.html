@@ -65,7 +65,7 @@ button,input{font:inherit;color:inherit}
 #tiles svg{position:absolute;right:18px;bottom:17px;width:24px;height:24px;filter:drop-shadow(0 1px 4px rgba(0,0,0,.4))}
 #tiles .stop,#tiles [aria-pressed=true] .go{display:none}
 #tiles [aria-pressed=true] .stop{display:block}
-#update{position:fixed;z-index:5;left:50%;bottom:calc(22px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);min-height:44px;display:grid;place-items:center;padding:0 22px;border:0;border-radius:22px;white-space:nowrap;font-weight:600;font-size:15px;color:#fff;background:rgba(10,16,48,.72);backdrop-filter:blur(16px) saturate(1.5);-webkit-backdrop-filter:blur(16px) saturate(1.5);box-shadow:inset 0 0 0 1px rgba(255,255,255,.35),0 8px 30px rgba(0,0,0,.35)}
+#update{position:fixed;z-index:5;left:50%;bottom:calc(22px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);min-height:44px;display:grid;place-items:center;padding:0 22px;border:0;border-radius:22px;white-space:nowrap;font-weight:600;font-size:15px;color:#fff;background:rgba(14,20,58,.94);box-shadow:inset 0 0 0 1px rgba(255,255,255,.35),0 8px 30px rgba(0,0,0,.35)}
 button#update{cursor:pointer}button#update:focus-visible{outline:2.5px solid #fff;outline-offset:3px}
 .plain #tiles button,.plain #bar{background:rgba(255,255,255,.14);backdrop-filter:blur(14px) saturate(1.5);-webkit-backdrop-filter:blur(14px) saturate(1.5);box-shadow:inset 0 1px 1px rgba(255,255,255,.6),0 8px 30px rgba(0,0,0,.25)}
 .plain body{background:linear-gradient(#0b1c55,#2a2f86 60%,#5a3a86)}
@@ -84,7 +84,7 @@ button#update{cursor:pointer}button#update:focus-visible{outline:2.5px solid #ff
 // Keeps an installed copy current. The app opens instantly from its saved copy, then asks the
 // server which build is newest. A newer one is downloaded, checked, saved, and switched to.
 {
-const BUILD = '37d2724f5002', CACHE = 'glass-chords';
+const BUILD = '1baa447494f7', CACHE = 'glass-chords';
 const session = { get(k) { try { return sessionStorage.getItem(k); } catch { return null; } }, set(k, v) { try { sessionStorage.setItem(k, v); } catch {} }, drop(k) { try { sessionStorage.removeItem(k); } catch {} } };
 const home = new URL('./', location.href).href;
 let pill = null, busy = false, touched = false;
@@ -97,7 +97,9 @@ function say(text, action) {
   if (action) pill.addEventListener('click', action); else setTimeout(() => pill?.remove(), 3200);
   document.body.append(pill);
 }
-function switchOver() { session.set('glass-chords-updated', '1'); location.reload(); }
+// Each build gets one automatic reload, ever. If that somehow doesn't take, the app keeps running as it is.
+const tried = { get() { try { return localStorage.getItem('glass-chords-tried'); } catch { return 'unknown'; } }, set(v) { try { localStorage.setItem('glass-chords-tried', v); } catch {} } };
+function switchOver(build) { tried.set(build); session.set('glass-chords-updated', '1'); location.reload(); }
 
 async function check() {
   if (busy || !navigator.onLine) return;
@@ -110,7 +112,7 @@ async function check() {
       if (res.ok && html.includes(`BUILD = '${build}'`)) {
         if ('caches' in window) await (await caches.open(CACHE)).put(home, new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8' } }));
         // On a fresh launch, switch straight away. Never cut off someone who is already playing.
-        if (touched) say('New version ready. Tap to reload', switchOver); else switchOver();
+        if (touched || tried.get() === build || tried.get() === 'unknown') say('New version ready. Tap to reload', () => switchOver(build)); else switchOver(build);
       }
     }
   } catch { /* offline, or the server is busy: try again next time */ }
@@ -778,12 +780,15 @@ let W = 1, H = 1, clipTop = 300, miniDirty = true;
 const stage = panes.find(p => p.stage);
 // iOS can move things after launch (the status bar area, the screen height) without a resize event,
 // so the page's real shape is compared every frame and the glass follows whatever changed.
-let shape = '';
+let shape = '', tall = false, budget = 6; // budget: at most 6 catch-up layouts at once, refilled at 2 a second
 const measure = () => [innerWidth, innerHeight, $('#bar').offsetTop, stage.el.offsetTop, stage.el.offsetHeight, page.offsetTop, page.clientHeight, list.offsetHeight].join();
 function layout() {
   // An installed iPhone app can report a screen that is short by exactly the status bar.
-  const short = screen.height - innerHeight, bar = $('#bar').offsetTop - 16;
-  if (navigator.standalone && innerHeight > innerWidth && bar > 0 && Math.abs(short - bar) < 4) root.style.setProperty('--full', screen.height + 'px'); else root.style.removeProperty('--full');
+  // Asking for the full height makes iOS grow the screen, so once asked, never take it back:
+  // undoing it shrinks the screen again and the two fight forever. Only turning the phone resets it.
+  const upright = innerHeight > innerWidth, short = screen.height - innerHeight, bar = $('#bar').offsetTop - 16;
+  if (tall && !upright) { tall = false; root.style.removeProperty('--full'); }
+  else if (!tall && navigator.standalone && upright && bar > 0 && Math.abs(short - bar) < 4) { tall = true; root.style.setProperty('--full', screen.height + 'px'); }
   W = innerWidth; H = $('#gl').clientHeight || innerHeight;
   $('#run').style.height = Math.max(0, list.offsetHeight - page.clientHeight) + 'px'; follow();
   panes.forEach(p => { p.el.style.transform = p.key = ''; const r = p.el.getBoundingClientRect(); Object.assign(p, { x: r.left + r.width / 2, y: r.top + r.height / 2 + (p.fixed ? 0 : scrolled), w: r.width, h: r.height, r: parseFloat(getComputedStyle(p.el).borderRadius) }); });
@@ -1047,7 +1052,8 @@ function frame(ms) {
   if (document.hasFocus() && ++frames > 40) { slow = mix(slow, dt, 0.05); if (slow > 0.026 && quality > 0.5) { quality *= 0.82; slow = 0.016; frames = 0; } }
 }
 function step(dt) {
-  if (measure() !== shape) layout();
+  budget = Math.min(6, budget + dt * 2);
+  if (budget >= 1 && measure() !== shape) { budget--; layout(); }
   follow();
   const move = calm.matches ? 0.25 : 1;
   time += dt;
