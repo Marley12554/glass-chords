@@ -11,18 +11,21 @@ let saving = true;
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(tracks)); saving = true; } catch { saving = false; } };
 const copy = x => JSON.parse(JSON.stringify(x));
 
-// A saved track, turned into something the player understands. A changed built-in keeps its own colours, sky and line.
+// A saved track, turned into something the player understands.
 function toPiece(t) {
-  const from = ORIGINAL.get(t.id);
-  return prepare({ id: t.id, mood: t.name, line: from ? from.line : 'Made by you', about: from ? 'Your version, saved on this device' : 'Your own track, saved on this device', own: !from, sky: t.sky || 'nebula', ownSky: from ? from.ownSky : t.sky === 'desert', beat: 60 / t.bpm, glide: t.glide ?? 0.4, vib: t.vib || [5.5, 28], lead: from ? from.lead : 2, wet: t.wet ?? 0.34, gain: t.gain ?? 1, colors: from ? from.colors : COLORS, steps: t.steps });
+  return prepare({ id: t.id, mood: t.name, line: 'Made by you', about: 'Your own track, saved on this device', own: true, sky: t.sky || 'nebula', ownSky: t.sky === 'desert', beat: 60 / t.bpm, glide: t.glide ?? 0.4, vib: t.vib || [5.5, 28], lead: 2, wet: t.wet ?? 0.34, gain: t.gain ?? 1, colors: COLORS, steps: t.steps });
 }
-const ORIGINAL = new Map(PIECES.map(p => [p.id, { ...p }])); // the built-in tracks as they shipped
+const BUILTIN = new Set(PIECES.map(p => p.id)); // prebuilt tracks can be duplicated, never edited or deleted
+const newId = () => 'my-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
 const fromPiece = p => ({ id: p.id, name: p.mood, bpm: 60 / p.beat, sky: p.sky, glide: p.glide, vib: p.vib, wet: p.wet, gain: p.gain, steps: p.chords.map(c => ({ d: +(c.d / p.beat).toFixed(3), n: [...c.notes], ...(c.again ? { again: [...c.again] } : {}) })) });
-const trackOf = id => copy(tracks.find(t => t.id === id) || fromPiece(ORIGINAL.get(id)));
+const trackOf = id => copy(tracks.find(t => t.id === id) || fromPiece(PIECES.find(p => p.id === id)));
 const valid = t => t && t.id && Array.isArray(t.steps) && t.steps.length && t.steps.every(s => s.d > 0 && Array.isArray(s.n) && s.n.length === 4);
 // What a track sounds like and is called, for telling whether anything really changed.
 const mark = t => JSON.stringify([t.name, +t.bpm.toFixed(3), t.steps.map(s => [+s.d.toFixed(3), s.n, s.again?.some(Boolean) ? s.again : 0])]);
-tracks = tracks.filter(valid); tracks.forEach(t => app.setPiece(toPiece(t)));
+tracks = tracks.filter(valid);
+// For a short while prebuilt tracks could be edited in place. Any such version is kept, as a track of your own.
+if (tracks.some(t => BUILTIN.has(t.id))) { tracks.forEach(t => { if (BUILTIN.has(t.id)) { t.id = newId(); t.name = ('My ' + t.name).slice(0, 24); } }); save(); }
+tracks.forEach(t => app.setPiece(toPiece(t)));
 
 const E = $('#editor'), roll = $('#roll'), svg = $('#rollart');
 let draft = null, base = '', at = 0, who = 3, undo = [], session = null, sessionPiece = null, held = null, raf = 0;
@@ -32,7 +35,6 @@ let hand = null, fling = 0, letGo = 0, span = null;
 const step = () => draft.steps[at];
 
 const DRAFT = 'glass-chords-draft'; // unsaved work, so a phone closing the app mid-edit loses nothing
-const newId = () => 'my-' + Date.now().toString(36);
 const changed = () => mark(draft) !== base;
 function open(track, was = mark(track), isNew = false) {
   app.halt(0.5); draft = track; base = was;
@@ -54,10 +56,10 @@ async function cancel() {
 async function store() {
   const { isNew, ...t } = copy(draft);
   if (isNew || changed()) {
-    const before = tracks, first = ORIGINAL.get(t.id), plain = first && mark(t) === mark(fromPiece(first));
-    tracks = plain ? tracks.filter(q => q.id !== t.id) : tracks.some(q => q.id === t.id) ? tracks.map(q => q.id === t.id ? t : q) : [...tracks, t];
+    const before = tracks;
+    tracks = tracks.some(q => q.id === t.id) ? tracks.map(q => q.id === t.id ? t : q) : [...tracks, t];
     save(); if (!saving) { tracks = before; ask('Couldn’t save', 'This browser isn’t letting the app store anything. Copy the track as text to keep it.', 'OK'); return; }
-    app.setPiece(plain ? { ...first } : toPiece(t));
+    app.setPiece(toPiece(t));
   }
   close();
 }
@@ -301,7 +303,6 @@ $('#demo').innerHTML = `<defs>${COLORS.map((c, v) => `<radialGradient id="toy${v
   return `<g fill="none" stroke="${COLORS[v]}" stroke-linecap="round"><path d="${d}" stroke-width="10" stroke-opacity=".16"/><path d="${d}" stroke-width="3"/></g>` + ys.map((y, i) => `<circle cx="${x(i)}" cy="${y}" r="${v === 3 && i === 2 ? 13 : 10}" fill="url(#toy${v})"/>`).join('');
 }).join('') + `<circle cx="320" cy="20" r="17" fill="none" stroke="#fff" stroke-width="2"/><path d="M345 13l6-7 6 7M345 27l6 7 6-7" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`;
 $('#newtrack').addEventListener('click', startNew);
-$('#edit').addEventListener('click', () => open(trackOf(app.current().id)));
 
 // ---------- The three dots on every tile ----------
 const menu = $('#menu'); let dots = null;
@@ -309,12 +310,12 @@ function shut(focus) { if (menu.hidden) return; menu.hidden = true; dots.setAttr
 document.addEventListener('click', e => {
   const b = e.target.closest('.dots'); if (!b) return;
   if (!menu.hidden && dots === b) return shut();
-  shut(); dots = b; const id = b.dataset.id, mine = !ORIGINAL.has(id);
-  $('#reset').hidden = mine || !tracks.some(t => t.id === id); $('#scrap').hidden = !mine;
+  shut(); dots = b; const id = b.dataset.id, mine = !BUILTIN.has(id);
+  $('#change').hidden = $('#scrap').hidden = !mine;
   menu.hidden = false; b.setAttribute('aria-expanded', 'true');
   const r = b.getBoundingClientRect(), h = menu.offsetHeight, under = r.bottom + 6 + h < innerHeight - 12;
   menu.style.left = clamp(r.right - menu.offsetWidth, 12, innerWidth - menu.offsetWidth - 12) + 'px'; menu.style.top = (under ? r.bottom + 6 : Math.max(12, r.top - h - 6)) + 'px';
-  if (b.matches(':focus-visible')) $('#change').focus();
+  if (b.matches(':focus-visible')) $('#dupetrack').focus();
 });
 document.addEventListener('pointerdown', e => { if (!menu.contains(e.target) && !e.target.closest('.dots')) shut(); });
 $('#page').addEventListener('scroll', () => shut(), { passive: true }); addEventListener('resize', () => shut());
@@ -325,12 +326,16 @@ menu.addEventListener('keydown', e => {
 const nameOf = id => PIECES.find(p => p.id === id).mood;
 const pick = {
   change: id => open(trackOf(id)),
-  dupetrack: id => { const t = trackOf(id); t.id = newId(); t.name = (t.name + ' copy').slice(0, 24); open(t, undefined, true); },
-  reset: async id => { if (!await ask('Reset to the original?', `Your changes to “${nameOf(id)}” will be gone for good.`, 'Reset', 'Keep mine')) return; tracks = tracks.filter(t => t.id !== id); save(); app.setPiece({ ...ORIGINAL.get(id) }); },
+  dupetrack: id => {
+    const t = trackOf(id), stem = t.name.replace(/ copy( \d+)?$/, '').slice(0, 16); t.id = newId();
+    for (let i = 1; ; i++) { t.name = stem + ' copy' + (i > 1 ? ' ' + i : ''); if (!tracks.some(q => q.name === t.name)) break; }
+    tracks.push(t); save(); if (!saving) { tracks.pop(); ask('Couldn’t save', 'This browser isn’t letting the app store anything.', 'OK'); return; }
+    app.setPiece(toPiece(t)); app.reveal(t.id);
+  },
   scrap: async id => { if (!await ask('Delete this track?', `“${nameOf(id)}” will be gone for good.`, 'Delete', 'Keep it')) return; tracks = tracks.filter(t => t.id !== id); save(); app.removePiece(id); }
 };
 Object.keys(pick).forEach(k => $('#' + k).addEventListener('click', () => { const id = dots.dataset.id; shut(); pick[k](id); }));
 
 // If the app was closed in the middle of an edit, carry on from there.
-try { const kept = JSON.parse(localStorage.getItem(DRAFT)); if (kept && valid(kept.draft) && kept.base) open(kept.draft, kept.base, kept.draft.isNew); } catch {}
+try { const kept = JSON.parse(localStorage.getItem(DRAFT)); if (kept && valid(kept.draft) && kept.base) { if (BUILTIN.has(kept.draft.id)) Object.assign(kept.draft, { id: newId(), name: ('My ' + kept.draft.name).slice(0, 24), isNew: true }); open(kept.draft, kept.base, kept.draft.isNew); } } catch {}
 }

@@ -24,7 +24,7 @@ $('#names').innerHTML = '<span></span>'.repeat(N); $('#coming').innerHTML = '<sp
 const nameTags = [...document.querySelectorAll('#names span')], comingTags = [...document.querySelectorAll('#coming span')];
 
 // ---------- Playing ----------
-let editing = false, recent = null, engine = null, live = null, clock = 0, lastChord = -1;
+let editing = false, engine = null, live = null, clock = 0, lastChord = -1;
 const visuals = [];   // what the sky is drawing: the playing piece, plus any that are fading out
 const ghost = { piece: PIECES[0], now: 12, alpha: 1, level: 0.6 }; // a silent one, so the stage is never empty
 const HINT = $('#how').textContent;
@@ -46,7 +46,7 @@ function play(piece) {
   live = { piece, session, now: -0.12, alpha: 1, level: 1, playing: true };
   visuals.push(live); clock = engine.ctx.currentTime; lastChord = -1;
   $('#play-' + piece.id).setAttribute('aria-pressed', 'true');
-  recent = piece; $('#edit').hidden = false; $('#edit span').textContent = 'Edit ' + piece.mood;
+ 
   $('#title').textContent = piece.mood; $('#how').textContent = piece.about;
   if (piece.ownSky) setSky(piece.sky); else setSky(skyChoice);
 }
@@ -59,6 +59,20 @@ function halt(fade) {
 }
 setInterval(() => { if (live) live.session.scheduleTo(engine.ctx.currentTime + 3); }, 250);
 addEventListener('keydown', e => { if (e.key === 'Escape') halt(1.4); });
+
+// iOS freezes a backgrounded app mid-sound and buzzes the last scrap over and over. So fade to true
+// silence the instant the app is leaving, then pause. Coming back picks the music up where it stopped.
+// Other systems let a page keep playing in the background, so they are left alone.
+if ('standalone' in navigator) {
+  let nap = 0;
+  const gate = (to, secs) => { const g = engine.gate.gain, now = engine.ctx.currentTime; g.cancelScheduledValues(now); g.setValueAtTime(g.value, now); g.linearRampToValueAtTime(to, now + secs); };
+  const leave = () => { if (!engine) return; gate(0, 0.012); clearTimeout(nap); nap = setTimeout(() => engine.ctx.suspend(), 60); };
+  const back = () => { clearTimeout(nap); if (!engine || document.hidden) return; engine.ctx.resume().catch(() => {}); gate(1, 0.25); };
+  document.addEventListener('visibilitychange', () => document.hidden ? leave() : back());
+  addEventListener('pagehide', leave); addEventListener('pageshow', back);
+  // If iOS wants a touch before it lets sound start again, any touch will do.
+  addEventListener('pointerup', () => { if (engine && engine.ctx.state !== 'running') back(); }, true);
+}
 
 const volume = $('#volume');
 volume.value = store.get('volume') ?? 80;
@@ -161,7 +175,7 @@ panes.forEach(wire);
 
 // ---------- What the editor needs from here ----------
 globalThis.GlassApp = {
-  engine: wake, halt, current: () => recent,
+  engine: wake, halt,
   setEditing(on, glass = []) { editing = on; desk = glass.map(el => Object.assign(paneFor(el), { calm: +el.dataset.pane, sx: 1, sy: 1 })); page.style.visibility = on ? 'hidden' : ''; if (!on) { miniDirty = true; layout(); } },
   // Adds a track, or changes one that is already here without moving its tile.
   setPiece(piece) {
@@ -170,18 +184,18 @@ globalThis.GlassApp = {
       if (live?.piece === was) halt(0.4);
       Object.keys(was).forEach(k => delete was[k]); Object.assign(was, piece);
       const li = $('#play-' + piece.id).closest('li'); li.querySelector('b').textContent = piece.mood; li.querySelector('small').textContent = piece.line; li.querySelector('.dots').setAttribute('aria-label', 'Options for ' + piece.mood);
-      if (recent === was) $('#edit span').textContent = 'Edit ' + piece.mood;
     } else {
       PIECES.push(piece); const li = tileFor(piece); $('#mine').append(li); $('#minename').hidden = false;
       const p = paneFor(li.querySelector('button')); panes.push(p); wire(p);
     }
     layout();
   },
+  // Scrolls to a tile and lets it catch the light, so it is clear where a new one went.
+  reveal(id) { const p = panes.find(q => q.piece?.id === id); page.scrollTo({ top: p.y - page.clientHeight / 2, behavior: calm.matches ? 'auto' : 'smooth' }); setTimeout(() => p.gleam = 0, 550); },
   removePiece(id) {
     const i = PIECES.findIndex(p => p.id === id && p.own); if (i < 0) return;
     if (live?.piece.id === id) halt(0.4);
     PIECES.splice(i, 1); panes.splice(panes.findIndex(p => p.piece?.id === id), 1); $('#play-' + id).closest('li').remove(); $('#minename').hidden = !$('#mine').children.length;
-    if (recent?.id === id) { recent = null; $('#edit').hidden = true; }
     layout();
   }
 };

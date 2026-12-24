@@ -292,7 +292,7 @@ class Engine {
     const comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -10; comp.ratio.value = 4; comp.knee.value = 14; comp.attack.value = 0.02; comp.release.value = 0.35;
     this.volume = ctx.createGain();
-    mix.connect(rumble).connect(air).connect(comp).connect(this.volume).connect(ctx.destination);
+    mix.connect(rumble).connect(air).connect(comp).connect(this.volume).connect(this.gate = ctx.createGain()).connect(ctx.destination); // gate: closed while the app is in the background
     this.pipe = this.makePipe();
   }
   // A large stone room: noise whose highs die away faster than its lows.
