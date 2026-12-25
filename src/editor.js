@@ -103,6 +103,9 @@ const f1 = x => x.toFixed(1);
 // Which octave a note is in, counted from how it is spelled (so C♭5 stays a 5, though it sounds as B4).
 const octave = (n, name) => Math.floor((n - (name.endsWith('♯') ? 1 : name.endsWith('♭') ? -1 : 0)) / 12) - 1;
 // The line one singer draws: flat while holding, a ripple when about to move, then a smooth slide.
+// The singers in step i that were already singing just before it, and so can sing again; and whether they all do.
+const afresh = i => [0, 1, 2, 3].filter(v => i && draft.steps[i].n[v] !== null && draft.steps[i - 1].n[v] !== null);
+const replayed = i => { const all = afresh(i); return !!all.length && all.every(v => draft.steps[i].again?.[v] || (draft.replay && draft.steps[i].n[v] === draft.steps[i - 1].n[v])); };
 const resung = (i, v) => draft.replay || draft.steps[i].again?.[v];
 function lineOf(v) {
   let d = '';
@@ -166,7 +169,7 @@ function labels() {
   const n = step().n[who], prev = at ? draft.steps[at - 1].n[who] : null, same = n !== null && prev === n;
   $('#who').style.background = COLORS[who]; $('#whatnote').textContent = `${WHO[who]} ${n === null ? 'off' : (x => x + octave(n, x))(nameChord(step().n, tone).names[who])}`;
   $('#mute span').textContent = n === null ? 'Bring back' : 'Silence'; $('#up').disabled = n === null || n >= HIGH; $('#down').disabled = n === null || n <= LOW;
-  $('#again').setAttribute('aria-pressed', !!(prev !== null && n !== null && (step().again?.[who] || (same && draft.replay))));
+  $('#again').setAttribute('aria-pressed', replayed(at));
   $('#voice span').textContent = INSTRUMENTS[draft.sound || 'organ'].name; $('#replay').setAttribute('aria-checked', !!draft.replay);
   const d = +step().d.toFixed(2); $('#beats b').textContent = d; $('#beats span').textContent = d === 1 ? 'beat' : 'beats';
   $('#shorter').disabled = step().d <= 0.5; $('#longer').disabled = step().d >= 16; $('#split').disabled = step().d < 1; $('#remove').disabled = draft.steps.length < 2; $('#undo').disabled = !undo.length;
@@ -307,18 +310,17 @@ const act = {
   mute: () => { change(() => { const s = step(); if (s.n[who] !== null) s.n[who] = null; else s.n[who] = draft.steps[at - 1]?.n[who] ?? draft.steps.find(q => q.n[who] !== null)?.n[who] ?? [50, 57, 65, 74][who]; }); solo(); },
   voice: () => app.openSounds($('#voice'), draft.name, draft.sound || 'organ', draft.drama || 0, (sound, drama) => { change(() => { draft.sound = sound; draft.drama = drama; }); solo(); }),
   replay: () => change(() => draft.replay = !draft.replay),
+  // Every singer in this measure sings its note afresh, held or not.
   again: () => {
-    const n = step().n[who], prev = at ? draft.steps[at - 1].n[who] : null;
-    if (n === null) return app.tell('This singer is silent here');
-    if (prev === null) return app.tell('This note already starts fresh');
-    if (draft.replay && prev === n) return app.tell('Replay held already does this');
-    change(() => { const s = step(); s.again ||= [false, false, false, false]; s.again[who] = !s.again[who]; }); solo();
+    const who4 = afresh(at); if (!who4.length) return app.tell(at ? 'Nothing here to replay' : 'The first measure always starts fresh');
+    if (draft.replay && who4.every(v => step().n[v] === draft.steps[at - 1].n[v])) return app.tell('Replay held already does this');
+    change(() => { const on = !replayed(at); step().again = [0, 1, 2, 3].map(v => on && who4.includes(v)); });
   },
   split: () => change(() => { const s = step(), half = copy(s); s.d /= 2; half.d = s.d; delete half.again; draft.steps.splice(at + 1, 0, half); fresh = ++at; }),
   dupe: () => change(() => { const s = copy(step()); delete s.again; draft.steps.splice(at + 1, 0, s); fresh = ++at; }),
   remove: () => change(() => draft.steps.splice(at, 1)),
   playdraft: () => { if ($('#playdraft').getAttribute('aria-pressed') === 'true') stop(); else { letGo = 0; start(pos); } },
-  rewind: () => { letGo = 0; if (session) start(0); else { pos = 0; at = 0; draw(); camTo = 0; } },
+  rewind: () => { letGo = 0; at = 0; draw(); if (!session) camTo = 0; start(0); },
   copytext: async () => {
     const text = `${draft.name}, ${Math.round(draft.bpm)} beats a minute${draft.replay ? ', held notes replay every step' : ''} (beats, chord, pink, orange, yellow, white)\n` + draft.steps.map(s => { const c = nameChord(s.n, tone); return [+s.d.toFixed(2), c.name.replace(/ /g, ''), ...s.n.map((n, v) => n === null ? '-' : c.names[v] + octave(n, c.names[v]) + (s.again?.[v] ? '*' : ''))].join(' '); }).join('\n');
     try { await navigator.clipboard.writeText(text); $('#copytext').classList.add('done'); $('#saved').textContent = 'Copied as text'; } catch { $('#saved').textContent = 'Couldn’t copy'; }

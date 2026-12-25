@@ -23,14 +23,14 @@ with sync_playwright() as p:
     before = notes(); x, y = dot(0, 2); ex, ey = x + 40, y + 34
     drag(ex, ey, 0, -90); check('dragging up from empty space moves nothing', notes() == before)
     drag(300, y + 30, -160, 12); check(f'swiping empty space scrolls ({shift("#cam"):.0f}px, with glide)', notes() == before and shift('#cam') < -130)
-    g.tap('#rewind'); g.wait_for_timeout(700); x, y = dot(1, 3); drag(x, y, -120, 8); check('swiping sideways from on top of a note scrolls, not drags', notes() == before and shift('#cam') < -60)
-    g.tap('#rewind'); g.wait_for_timeout(700); x, y = dot(1, 3); drag(x, y, 2, -40); check('dragging a note up moves it: ' + T('#whatnote') + ', ' + T('#bigchord'), notes() != before); g.screenshot(path='/tmp/e2.png')
+    g.tap('#rewind'); g.wait_for_timeout(250); g.tap('#playdraft'); g.wait_for_timeout(700); x, y = dot(1, 3); drag(x, y, -120, 8); check('swiping sideways from on top of a note scrolls, not drags', notes() == before and shift('#cam') < -60)
+    g.tap('#rewind'); g.wait_for_timeout(250); g.tap('#playdraft'); g.wait_for_timeout(700); x, y = dot(1, 3); drag(x, y, 2, -40); check('dragging a note up moves it: ' + T('#whatnote') + ', ' + T('#bigchord'), notes() != before); g.screenshot(path='/tmp/e2.png')
     a = shift('#bar2'); drag(box['x'] + a + shift('#cam'), box['y'] + 10, 120, 0); check(f'bar drags along the ruler while stopped ({a:.0f} to {shift("#bar2"):.0f})', shift('#bar2') > a + 90)
-    g.tap('#rewind'); g.wait_for_timeout(500); g.tap('#playdraft'); g.wait_for_timeout(5500); cams = []
+    g.tap('#rewind'); g.wait_for_timeout(500); g.wait_for_timeout(5500); cams = []
     for _ in range(24): cams.append(shift('#cam')); g.wait_for_timeout(50)
     steps = [cams[i] - cams[i + 1] for i in range(23)]; check(f'autoscroll is continuous (each 50 ms moves {min(steps):.1f} to {max(steps):.1f}px)', min(steps) > 0 and max(steps) < 8); g.screenshot(path='/tmp/e3.png')
     s0 = shift('#bar2'); drag(box['x'] + s0 + shift('#cam'), box['y'] + box['height'] - 12, -90, 0); s1 = shift('#bar2'); g.wait_for_timeout(500); check(f'bar can be pulled back mid-song and it carries on ({s0:.0f} to {s1:.0f} to {shift("#bar2"):.0f})', s1 < s0 - 25 and shift('#bar2') > s1 and g.get_attribute('#playdraft', 'aria-pressed') == 'true')
-    g.tap('#playdraft'); g.tap('#split'); g.tap('#split'); check('split twice: ' + T('#beats'), T('#beats').startswith('1')); g.tap('#again'); check('sing again turns on', g.get_attribute('#again', 'aria-pressed') == 'true'); g.wait_for_timeout(400); g.screenshot(path='/tmp/e4.png')
+    g.tap('#playdraft'); g.tap('#split'); g.tap('#split'); check('split twice: ' + T('#beats'), T('#beats').startswith('1')); g.tap('#again'); check('replay measure turns on', g.get_attribute('#again', 'aria-pressed') == 'true'); g.wait_for_timeout(400); g.screenshot(path='/tmp/e4.png')
     g.tap('#mute'); check('silence: ' + T('#whatnote'), 'off' in T('#whatnote')); g.tap('#undo'); check('undo: ' + T('#whatnote'), 'off' not in T('#whatnote'))
     tiles = lambda: g.locator('.tiles li').count(); hid = lambda q: g.evaluate(f"document.querySelector('{q}').hidden"); wait = lambda n=350: g.wait_for_timeout(n)
     def pick(item): g.evaluate("document.querySelector('#page').scrollTop=99999"); wait(500); g.evaluate("document.querySelector('#mine .dots').click()"); wait(150); g.tap('#' + item); wait()
@@ -47,11 +47,12 @@ with sync_playwright() as p:
     out = g.evaluate("q => { const st = q.map(n => ({ d: 4, n })), t = trackNames(st); return st.map(s => { const c = nameChord(s.n, t); return c.name + ' [' + c.names.join(' ') + ']'; }); }", seq); print(out)
     check('a held B stays B, and C sharp keeps one name', all('[B ' in x for x in out[:3]) and 'C♯' in out[2] and 'C♯' in out[3])
     g.evaluate("q => localStorage['glass-chords-tracks'] = JSON.stringify([{ id: 'my-t', name: 'My track', bpm: 66, steps: q.map(n => ({ d: 4, n })) }])", seq); g.reload(); wait(700); pick('change'); g.touchscreen.tap(box['x'] + 330, box['y'] + 60); wait(500); g.screenshot(path='/tmp/s5.png')
-    # Sing again works on any note after the first step; the one case it can't, it says why
+    # Replay measure works anywhere after the first step; there, it says why
     g.evaluate("localStorage['glass-chords-tracks'] = JSON.stringify([{ id: 'my-t', name: 'My track', bpm: 66, steps: [[45,57,64,69],[45,57,64,76],[43,57,64,72]].map(n => ({ d: 4, n })) }])"); g.reload(); wait(700); pick('change')
     pressed = lambda: g.get_attribute('#again', 'aria-pressed') == 'true'
-    check('sing again is never grey', not g.locator('#again').is_disabled()); g.tap('#again'); wait(150); check('first step explains: ' + T('.tell'), not pressed() and 'fresh' in T('.tell'))
-    x, y = dot(1, 3); g.touchscreen.tap(x, y); wait(); g.tap('#again'); wait(150); check('works on a note that changes pitch', pressed()); g.screenshot(path='/tmp/r1.png'); g.tap('#store'); wait()
+    check('replay measure is never grey', not g.locator('#again').is_disabled()); g.tap('#again'); wait(150); check('first step explains: ' + T('.tell'), not pressed() and 'fresh' in T('.tell'))
+    x, y = dot(1, 3); g.touchscreen.tap(x, y); wait(); g.tap('#again'); wait(150); check('replays the whole measure', pressed() and g.evaluate("JSON.parse(localStorage['glass-chords-draft']).draft.steps[1].again.join()") == 'true,true,true,true');
+    print('too wide:', g.evaluate("[...document.querySelectorAll('#editor button')].filter(b => b.scrollWidth > b.clientWidth + 1).map(b => b.id)")); g.screenshot(path='/tmp/r1.png'); g.tap('#store'); wait()
     g.evaluate("document.querySelector('#page').scrollTop=99999"); wait(500); g.tap('#mine .dots'); wait(); print('menu:', items()); g.screenshot(path='/tmp/r2.png'); g.tap('#rename'); wait(); g.screenshot(path='/tmp/r3.png'); g.fill('#newname', 'Sandstorm'); g.tap('#yes'); wait(); check('renamed', name() == 'Sandstorm' and not is_open())
     pick('rename'); g.fill('#newname', '  '); g.tap('#yes'); wait(); check('an empty name changes nothing', name() == 'Sandstorm'); g.reload(); wait(800); check('new name survives a reload', name() == 'Sandstorm')
     pick('change'); g.tap('#pencil'); wait(150); check('pencil in the editor goes to the name', g.evaluate("document.activeElement.id") == 'trackname')
