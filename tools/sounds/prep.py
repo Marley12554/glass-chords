@@ -39,7 +39,7 @@ def trim(x):
 def loop(x):
     e=rms(x,int(.25*SR)); top=np.median(e[int(.3*SR):int(min(len(x)*.7,4*SR))]); on=np.where(e>top*.5)[0]; end=on[-1]-int(.25*SR); X=int(.35*SR) if end>2.6*SR else int(.18*SR)
     A=int(min(.9*SR,max(.45*SR,end*.3)))+X; end=min(end,A+int(4.2*SR))
-    y=x.copy(); g=rms(x,int(.5*SR)); target=np.median(g[A:end]); k=np.clip(target/g,.5,2); ramp=np.clip((np.arange(len(x))-(A-X-int(.3*SR)))/(.3*SR),0,1); y=y*(1+(k-1)*ramp)
+    y=x.copy(); g=rms(x,int((.22 if LEVEL else .5)*SR)); target=np.median(g[A:end]); k=np.clip(target/g,.4 if LEVEL else .5,3 if LEVEL else 2); ramp=np.clip((np.arange(len(x))-(.06*SR if LEVEL else A-X-int(.3*SR)))/((.1 if LEVEL else .3)*SR),0,1); y=y*(1+(k-1)*ramp)
     ref=y[A-X:A]; best=(-2,0); lo=max(A+int(1.0*SR),end-int(1.2*SR))
     if lo>=end: lo=A+int((end-A)*.6)
     n=1<<int(np.ceil(np.log2(end-lo+2*X))); seg=y[lo-X:end]; cor=np.fft.irfft(np.fft.rfft(seg,n)*np.conj(np.fft.rfft(ref,n)),n)[:len(seg)-X]
@@ -48,14 +48,15 @@ def loop(x):
     body=y[A:B].copy(); body[-X:]=(body[-X:]*fo+y[A-X:A]*fi)*comp
     ext=int(.16*SR); full=np.r_[y[:A],body,np.tile(body,3)[:ext]]
     return full,(A+int(.06*SR))/SR,(A+int(.06*SR)+L)/SR,r
-table={}
+table={}; SHIFTED=('strings','winds','brass','piano','harp'); LEVEL=False # strings bloom unevenly, so they are levelled from the very start of each note
 def build(name):
+    global LEVEL; LEVEL=name in('strings','violin','violas','cellos')
     src,struck=INS[name]
     with ThreadPoolExecutor(6) as ex: raws=list(ex.map(lambda s:get(s[0]),src))
     out=[np.zeros(int(.2*SR))]; out[0][int(.1*SR)]=.95; pos=len(out[0]); rows=[]; info=[]
     for (u,g),x in zip(src,raws):
         x=trim(x); p=pitch(x,g)
-        if name in('epiano','musicbox','choir','voices','reed') : p=g+((p-g+6)%12-6)
+        p=g if name=='bells' else g+((p-g+6)%12-6) if g in range(30,93) and name not in SHIFTED else p
         if struck:
             n=min(len(x),int(6*SR)); y=x[:n].copy(); r=int(.5*SR) if n>1.5*SR else n//4; y[-r:]*=np.linspace(1,0,r)**2; A=B=0; q=1; level=rms(y,int(.25*SR))[:int(.5*SR)].max()
         else: y,A,B,q=loop(x); level=np.sqrt(np.mean(y[int(A*SR):int(B*SR)]**2))

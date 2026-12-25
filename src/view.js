@@ -87,11 +87,11 @@ $('#restart').addEventListener('click', () => { halt(0.3); play(recent); });
 
 // ---------- The sound picker, shared with the editor ----------
 const sounds = $('#sounds'); let picking = null;
-$('#soundlist').innerHTML = Object.entries(INSTRUMENTS).map(([id, k]) => `<button type="button" data-sound="${id}" aria-pressed="false">${k.name}</button>`).join('');
+$('#soundlist').innerHTML = Object.entries(FAMILIES).map(([family, set]) => `<h3>${family}</h3><div>${Object.entries(set).map(([id, k]) => `<button type="button" data-sound="${id}" aria-pressed="false">${k.name}</button>`).join('')}</div>`).join('');
 const markSound = () => sounds.querySelectorAll('[data-sound]').forEach(b => b.setAttribute('aria-pressed', b.dataset.sound === picking.sound));
 function openSounds(anchor, name, sound, drama, choose) {
   if (!sounds.hidden && picking?.anchor === anchor) return closeSounds();
-  picking = { anchor, sound, drama, choose }; $('#soundtitle').textContent = 'Sound for ' + name; $('#drama').value = Math.round(drama * 100); fillDrama(); markSound(); sounds.hidden = false; anchor.setAttribute('aria-expanded', 'true');
+  picking = { anchor, sound, drama, choose }; $('#soundtitle').textContent = 'Sound for ' + name; $('#drama').value = Math.round(drama * 100); fillDrama(); markSound(); sounds.hidden = false; const now = sounds.querySelector('[data-sound][aria-pressed=true]'), list = $('#soundlist'); if (now) list.scrollTop = now.offsetTop - list.clientHeight / 2 + 22; anchor.setAttribute('aria-expanded', 'true');
   const r = anchor.getBoundingClientRect(), h = sounds.offsetHeight, w = sounds.offsetWidth, under = r.bottom + 8 + h < innerHeight - 10;
   sounds.style.left = clamp(r.right - w, 12, innerWidth - w - 12) + 'px'; sounds.style.top = (under ? r.bottom + 8 : Math.max(12, r.top - h - 8)) + 'px';
 }
@@ -102,8 +102,8 @@ $('#drama').addEventListener('input', fillDrama); $('#drama').addEventListener('
 document.addEventListener('pointerdown', e => { if (!sounds.hidden && !sounds.contains(e.target) && !picking.anchor.contains(e.target)) closeSounds(); });
 sounds.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape') closeSounds(true); }); addEventListener('resize', () => closeSounds());
 $('#sound').addEventListener('click', () => { const p = recent; openSounds($('#sound'), p.mood, p.sound || 'organ', p.drama || 0, (sound, drama) => setSound(p, sound, drama)); });
-// Once the app has settled, quietly fetch the recordings so every sound works offline.
-if (navigator.serviceWorker && location.protocol === 'https:') setTimeout(async () => { for (const z of Object.values(ZONES)) try { await fetch(z.file); } catch { break; } }, 6000);
+// Once the app has settled, quietly fetch the recordings your tracks use, so they work offline. Any other sound is kept once you've tried it.
+if (navigator.serviceWorker && location.protocol === 'https:') setTimeout(async () => { for (const id of new Set([...PIECES.map(p => p.sound), 'drum'])) try { if (ZONES[id]) await fetch(ZONES[id].file); } catch { break; } }, 6000);
 setInterval(() => { if (!live) return; if (live.session.over) halt(1.4); else live.session.scheduleTo(engine.ctx.currentTime + 3); }, 250);
 // Looping is one setting for the whole app, with a button on the main page and one in the editor.
 let onLoop = null;
@@ -239,7 +239,7 @@ panes.forEach(wire);
 
 // ---------- What the editor needs from here ----------
 globalThis.GlassApp = {
-  engine: wake, halt, openSounds, closeSounds, whenReady, set keepOwn(fn) { keepOwn = fn; }, set onLoop(fn) { onLoop = fn; },
+  engine: wake, halt, tell, openSounds, closeSounds, whenReady, set keepOwn(fn) { keepOwn = fn; }, set onLoop(fn) { onLoop = fn; },
   setEditing(on, glass = []) { editing = on; desk = glass.map(el => Object.assign(paneFor(el), { calm: +el.dataset.pane, sx: 1, sy: 1 })); page.style.visibility = on ? 'hidden' : ''; if (!on) { miniDirty = true; layout(); } },
   // Adds a track, or changes one that is already here without moving its tile.
   setPiece(piece) {
@@ -253,6 +253,11 @@ globalThis.GlassApp = {
       const p = paneFor(li.querySelector('button')); panes.push(p); wire(p);
     }
     layout();
+  },
+  // A new name only: whatever is playing keeps playing.
+  rename(id, name) {
+    const p = PIECES.find(q => q.id === id), li = $('#play-' + id).closest('li'); p.mood = name; li.querySelector('b').textContent = name; li.querySelector('.dots').setAttribute('aria-label', 'Options for ' + name);
+    if (live?.piece === p) $('#title').textContent = name; showDeck();
   },
   // Scrolls to a tile and lets it catch the light, so it is clear where a new one went.
   reveal(id) { const p = panes.find(q => q.piece?.id === id); page.scrollTo({ top: p.y - page.clientHeight / 2, behavior: calm.matches ? 'auto' : 'smooth' }); setTimeout(() => p.gleam = 0, 550); },

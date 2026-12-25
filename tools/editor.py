@@ -47,4 +47,12 @@ with sync_playwright() as p:
     out = g.evaluate("q => { const st = q.map(n => ({ d: 4, n })), t = trackNames(st); return st.map(s => { const c = nameChord(s.n, t); return c.name + ' [' + c.names.join(' ') + ']'; }); }", seq); print(out)
     check('a held B stays B, and C sharp keeps one name', all('[B ' in x for x in out[:3]) and 'C♯' in out[2] and 'C♯' in out[3])
     g.evaluate("q => localStorage['glass-chords-tracks'] = JSON.stringify([{ id: 'my-t', name: 'My track', bpm: 66, steps: q.map(n => ({ d: 4, n })) }])", seq); g.reload(); wait(700); pick('change'); g.touchscreen.tap(box['x'] + 330, box['y'] + 60); wait(500); g.screenshot(path='/tmp/s5.png')
+    # Sing again works on any note after the first step; the one case it can't, it says why
+    g.evaluate("localStorage['glass-chords-tracks'] = JSON.stringify([{ id: 'my-t', name: 'My track', bpm: 66, steps: [[45,57,64,69],[45,57,64,76],[43,57,64,72]].map(n => ({ d: 4, n })) }])"); g.reload(); wait(700); pick('change')
+    pressed = lambda: g.get_attribute('#again', 'aria-pressed') == 'true'
+    check('sing again is never grey', not g.locator('#again').is_disabled()); g.tap('#again'); wait(150); check('first step explains: ' + T('.tell'), not pressed() and 'fresh' in T('.tell'))
+    x, y = dot(1, 3); g.touchscreen.tap(x, y); wait(); g.tap('#again'); wait(150); check('works on a note that changes pitch', pressed()); g.screenshot(path='/tmp/r1.png'); g.tap('#store'); wait()
+    g.evaluate("document.querySelector('#page').scrollTop=99999"); wait(500); g.tap('#mine .dots'); wait(); print('menu:', items()); g.screenshot(path='/tmp/r2.png'); g.tap('#rename'); wait(); g.screenshot(path='/tmp/r3.png'); g.fill('#newname', 'Sandstorm'); g.tap('#yes'); wait(); check('renamed', name() == 'Sandstorm' and not is_open())
+    pick('rename'); g.fill('#newname', '  '); g.tap('#yes'); wait(); check('an empty name changes nothing', name() == 'Sandstorm'); g.reload(); wait(800); check('new name survives a reload', name() == 'Sandstorm')
+    pick('change'); g.tap('#pencil'); wait(150); check('pencil in the editor goes to the name', g.evaluate("document.activeElement.id") == 'trackname')
     print('errors', errs); b.close()

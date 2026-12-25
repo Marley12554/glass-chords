@@ -231,29 +231,94 @@ function prepare(p) {
 // ---------- The instruments ----------
 // The organ is built from pure tones as you listen. The rest are recordings, packed one file each:
 // zones are [pitch, where it starts, loop start, loop end, length, gain], in seconds (loop 0 = struck, dies away).
-// slide: how much of a piece's glide it uses. shake: how much it trembles before moving. early: how soon a note
+// real: a recorded player. Bending a recording far makes it sound sped up, so only steps of a semitone or two slide;
+// bigger leaps pass from one recording to the next. slide: how much of a piece's glide it uses. shake: how much it trembles before moving. early: how soon a note
 // starts so it has bloomed by the beat. attack and release: seconds. level: matched by measuring the same piece on each.
 const ZONES = /*ZONES*/{}/**/;
-const INSTRUMENTS = {
-  organ: { name: 'Manor organ', slide: 1, shake: 1 },
-  strings: { name: 'Strings', slide: 0.8, shake: 0.5, early: 0.07, attack: 0.14, release: 0.13, level: 2.2 },
-  piano: { name: 'Piano', struck: true, ring: 0.14, level: 5.2 },
-  harp: { name: 'Harp', struck: true, ring: 0.55, level: 4.8 },
-  choir: { name: 'Choir', slide: 0.6, shake: 0.55, early: 0.07, attack: 0.14, release: 0.15, level: 2 },
-  voices: { name: 'Soft voices', slide: 1, shake: 0.7, early: 0.06, attack: 0.12, release: 0.14, level: 2.2 },
-  winds: { name: 'Woodwinds', slide: 0.3, shake: 0.4, early: 0.05, attack: 0.06, release: 0.09, level: 1.9 },
-  brass: { name: 'Brass', slide: 0.35, shake: 0.35, early: 0.05, attack: 0.07, release: 0.1, level: 1.8 },
-  reed: { name: 'Harmonium', slide: 0.35, shake: 0.4, early: 0.03, attack: 0.06, release: 0.07, level: 2.1 },
-  epiano: { name: 'Electric piano', struck: true, ring: 0.18, level: 3.7 },
-  musicbox: { name: 'Music box', struck: true, ring: 0.7, level: 4 },
-  glass: { name: 'Glass', slide: 1, shake: 0.6, early: 0.05, attack: 0.12, release: 0.3, level: 2.3 },
-  synth: { name: 'Night synth', slide: 1.1, shake: 0.7, early: 0.03, attack: 0.05, release: 0.16, level: 2.3 }
+const LEVELS = {church: 1.95, reed: 2.17, accordion: 2.01, grand: 4.14, piano: 4.98, epiano: 2.93, harpsi: 4.56, celesta: 6.02, violin: 2.17, violas: 2.02, cellos: 2.4, strings: 2.26, harp: 4.34, guitar: 4.9, eguitar: 2.82, rock: 1.94, sitar: 4.37, dantranh: 4.58, sopsax: 1.99, altosax: 2.08, tenorsax: 1.81, barisax: 2.18, flute: 2.18, oboe: 1.91, clarinet: 2.17, enghorn: 2.05, bassoon: 2.28, recorder: 2.14, panflute: 2.86, shaku: 2.38, harmonica: 1.97, winds: 2.06, trumpet: 1.7, muted: 2.04, horn: 2.05, trombone: 2.15, tuba: 2.58, brass: 2.11, choir: 2.0, voices: 2.45, vibes: 2.95, marimba: 4.95, kalimba: 3.76, musicbox: 4.53, bells: 2.13, glass: 2.6, synth: 2.47, warmpad: 2.52, oldchoir: 2.22, humming: 2.42, oldcello: 2.35, glassharm: 2.66, feltpiano: 3.62, oldcelesta: 3.38}; // matched by tools/level.py
+const INSTRUMENTS = {}, FAMILIES = {
+  'Keys': {
+    organ: { name: 'Organ', slide: 1, shake: 1 },
+    church: { name: 'Church organ', real: true, slide: 0.2, shake: 0.15, early: 0.04, attack: 0.06, release: 0.08 },
+    reed: { name: 'Harmonium', real: true, slide: 0.35, shake: 0.4, early: 0.03, attack: 0.06, release: 0.07 },
+    accordion: { name: 'Accordion', real: true, slide: 0.35, shake: 0.35, early: 0.03, attack: 0.06, release: 0.07 },
+    grand: { name: 'Grand piano', struck: true, ring: 0.16 },
+    piano: { name: 'Upright piano', struck: true, ring: 0.14 },
+    epiano: { name: 'Electric piano', struck: true, ring: 0.18 },
+    harpsi: { name: 'Harpsichord', struck: true, ring: 0.1 },
+    celesta: { name: 'Celesta', struck: true, ring: 0.5 }
+  },
+  'Strings': {
+    violin: { name: 'Violin', real: true, slide: 0.8, shake: 0.35, early: 0.07, attack: 0.14, release: 0.13, skip: 0.25 },
+    violas: { name: 'Violas', real: true, slide: 0.8, shake: 0.35, early: 0.07, attack: 0.14, release: 0.13, skip: 0.25 },
+    cellos: { name: 'Cellos', real: true, slide: 0.8, shake: 0.35, early: 0.07, attack: 0.14, release: 0.13, skip: 0.25 },
+    strings: { name: 'String section', real: true, slide: 0.8, shake: 0.35, early: 0.07, attack: 0.14, release: 0.13, skip: 0.25 },
+    harp: { name: 'Harp', struck: true, ring: 0.55 },
+    guitar: { name: 'Guitar', struck: true, ring: 0.2 },
+    eguitar: { name: 'Electric guitar', struck: true, ring: 0.2 },
+    rock: { name: 'Rock guitar', real: true, slide: 0.6, shake: 0.5, early: 0.02, attack: 0.04, release: 0.08 },
+    sitar: { name: 'Sitar', struck: true, ring: 0.4 },
+    dantranh: { name: 'Dan tranh', struck: true, ring: 0.4 }
+  },
+  'Saxophones': {
+    sopsax: { name: 'Soprano sax', real: true, slide: 0.55, shake: 0.35, early: 0.05, attack: 0.06, release: 0.1 },
+    altosax: { name: 'Alto sax', real: true, slide: 0.55, shake: 0.35, early: 0.05, attack: 0.06, release: 0.1 },
+    tenorsax: { name: 'Tenor sax', real: true, slide: 0.55, shake: 0.35, early: 0.05, attack: 0.06, release: 0.1 },
+    barisax: { name: 'Baritone sax', real: true, slide: 0.55, shake: 0.35, early: 0.05, attack: 0.06, release: 0.1 }
+  },
+  'Winds': {
+    flute: { name: 'Flute', real: true, slide: 0.3, shake: 0.35, early: 0.05, attack: 0.06, release: 0.09 },
+    oboe: { name: 'Oboe', real: true, slide: 0.3, shake: 0.35, early: 0.05, attack: 0.06, release: 0.09 },
+    clarinet: { name: 'Clarinet', real: true, slide: 0.3, shake: 0.35, early: 0.05, attack: 0.06, release: 0.09 },
+    enghorn: { name: 'English horn', real: true, slide: 0.3, shake: 0.35, early: 0.05, attack: 0.06, release: 0.09 },
+    bassoon: { name: 'Bassoon', real: true, slide: 0.3, shake: 0.35, early: 0.05, attack: 0.06, release: 0.09 },
+    recorder: { name: 'Recorder', real: true, slide: 0.3, shake: 0.35, early: 0.05, attack: 0.06, release: 0.09 },
+    panflute: { name: 'Pan flute', real: true, slide: 0.3, shake: 0.35, early: 0.05, attack: 0.06, release: 0.09 },
+    shaku: { name: 'Shakuhachi', real: true, slide: 0.55, shake: 0.35, early: 0.05, attack: 0.06, release: 0.1 },
+    harmonica: { name: 'Harmonica', real: true, slide: 0.55, shake: 0.35, early: 0.05, attack: 0.06, release: 0.1 },
+    winds: { name: 'Wind quartet', real: true, slide: 0.3, shake: 0.35, early: 0.05, attack: 0.06, release: 0.09 }
+  },
+  'Brass': {
+    trumpet: { name: 'Trumpet', real: true, slide: 0.35, shake: 0.3, early: 0.05, attack: 0.07, release: 0.1 },
+    muted: { name: 'Muted trumpet', real: true, slide: 0.35, shake: 0.3, early: 0.05, attack: 0.07, release: 0.1 },
+    horn: { name: 'French horn', real: true, slide: 0.35, shake: 0.3, early: 0.05, attack: 0.07, release: 0.1 },
+    trombone: { name: 'Trombone', real: true, slide: 0.7, shake: 0.3, early: 0.05, attack: 0.07, release: 0.1 },
+    tuba: { name: 'Tuba', real: true, slide: 0.35, shake: 0.3, early: 0.05, attack: 0.07, release: 0.1 },
+    brass: { name: 'Brass section', real: true, slide: 0.35, shake: 0.3, early: 0.05, attack: 0.07, release: 0.1 }
+  },
+  'Voices': {
+    choir: { name: 'Choir', real: true, slide: 0.6, shake: 0.3, early: 0.07, attack: 0.14, release: 0.15 },
+    voices: { name: 'Soft voices', real: true, slide: 0.6, shake: 0.3, early: 0.07, attack: 0.14, release: 0.15 }
+  },
+  'Bells and mallets': {
+    vibes: { name: 'Vibraphone', struck: true, ring: 0.6 },
+    marimba: { name: 'Marimba', struck: true, ring: 0.4 },
+    kalimba: { name: 'Kalimba', struck: true, ring: 0.6 },
+    musicbox: { name: 'Music box', struck: true, ring: 0.7 },
+    bells: { name: 'Tubular bells', struck: true, ring: 0.9 }
+  },
+  'Synths': {
+    glass: { name: 'Glass', slide: 1, shake: 0.6, early: 0.05, attack: 0.12, release: 0.3 },
+    synth: { name: 'Night synth', slide: 1.1, shake: 0.7, early: 0.03, attack: 0.05, release: 0.16 }
+  },
+  'From the first version': {
+    warmpad: { name: 'Warm pad', slide: 1, shake: 0.6, early: 0.05, attack: 0.15, release: 0.3 },
+    oldchoir: { name: 'Aah choir', real: true, slide: 0.6, shake: 0.3, early: 0.07, attack: 0.14, release: 0.15 },
+    humming: { name: 'Humming', real: true, slide: 0.6, shake: 0.3, early: 0.07, attack: 0.14, release: 0.15 },
+    oldcello: { name: 'Four cellos', slide: 0.9, shake: 0.5, early: 0.06, attack: 0.14, release: 0.16 },
+    glassharm: { name: 'Old glass', slide: 1, shake: 0.6, early: 0.05, attack: 0.15, release: 0.35 },
+    feltpiano: { name: 'Felt piano', struck: true, ring: 0.2 },
+    oldcelesta: { name: 'Old celesta', struck: true, ring: 0.5 }
+  }
 };
+for (const [family, set] of Object.entries(FAMILIES)) for (const [id, inst] of Object.entries(set)) INSTRUMENTS[id] = { ...inst, family, level: LEVELS[id] || 1 };
 const instrumentOf = p => INSTRUMENTS[p.sound] || INSTRUMENTS.organ;
 
 // Works out what each voice does.
 function arrange(p) {
   const cs = p.chords, last = cs.length - 1, t = p.total, inst = instrumentOf(p), slide = inst.struck ? 0 : inst.slide;
+  // How long the move into chord c takes. `fresh`: sung as a new note, not slid into.
+  const bend = (c, prev, v) => { const size = Math.abs(c.notes[v] - prev.notes[v]), fresh = !!c.again?.[v], leap = inst.real && size > 2; return { fresh, bent: !fresh && !leap && !inst.struck, g: fresh || inst.struck ? 0.03 : Math.min(leap ? 0.14 : p.glide * slide * (inst.real ? 0.6 : 1), prev.d * 0.4) }; };
   p.length = t + TAIL * 0.4 + BREATH; p.passes ??= 1; // passes: how many times round it will go
   p.end = Math.max(t * 0.5, t - TAIL * 0.6); // where the final chord starts to fade
   p.voices = Array.from({ length: N }, (_, v) => {
@@ -264,12 +329,12 @@ function arrange(p) {
       const n = c.notes[v], next = i < last ? cs[i + 1] : null, before = i > 0 ? cs[i - 1].notes[v] : null;
       if (n === null) { if (before !== null) { spans.at(-1)[1] = c.t; close(c.t); } return; }
       if (before === null) { spans.push([c.t, Infinity]); if (sung !== null && sung !== n) moves.push({ t: c.t, g: 0.01, from: sung, n }); sing(c, n); }
-      else if (before !== n) { const g = Math.max(0.03, Math.min(p.glide * slide, cs[i - 1].d * 0.4)); moves.push({ t: c.t, g, from: before, n }); close(c.t, { to: n, g }); sing(c, n); }
+      else if (before !== n) { const { g, bent, fresh } = bend(c, cs[i - 1], v); moves.push({ t: c.t, g, from: before, n }); close(c.t, bent ? { to: n, g } : { leap: true }); sing(c, n); if (fresh) { hits.push(c.t); notes.at(-1).hit = true; } else notes.at(-1).joined = true; }
       else if (c.again?.[v] || p.replay) { hits.push(c.t); close(c.t, { over: true }); sing(c, n); notes.at(-1).hit = true; }
       sung = n;
       if (inst.struck) return;
       if (next && next.notes[v] !== null && next.notes[v] !== n) {
-        const off = c.t + c.d - Math.min(p.glide * slide, c.d * 0.4), on = before === n ? c.t + 0.15 : c.t + c.d * 0.48;
+        const off = c.t + c.d - bend(next, c, v).g, on = before === n ? c.t + 0.15 : c.t + c.d * 0.48;
         if (off - on > 0.2) shakes.push([on, off]);
       } else if (!next) shakes.push([c.t + c.d * (v === p.lead ? 0.3 : 0.52), p.length]);
     });
@@ -471,14 +536,14 @@ class Session {
   sing(voice, v, note, b) {
     const { ctx, inst, piece } = this, now = ctx.currentTime, final = note.e === Infinity, end = b + (final ? (inst.struck ? piece.length : piece.end) : note.e), let_go = final ? (inst.struck ? 0.5 : TAIL * 0.3) : inst.struck ? inst.ring : inst.release;
     if (end <= now) return;
-    const due = Math.max(0, b + note.t - (inst.early || 0)), time = Math.max(now, due), late = time - due, { src, rate, gain, begin } = this.engine.sample(this.sound, note.n), env = ctx.createGain(), full = gain * [1, 0.92, 0.92, 1][v];
-    const swell = late > 0.02 ? 0.05 : inst.struck ? 0 : note.hit ? Math.min(0.06, inst.attack) : inst.attack, peak = note.hit && !inst.struck && late <= 0.02 ? 1.75 : 1; // a replayed note leans in, then settles
+    const due = Math.max(0, b + note.t - (inst.early || 0)), time = Math.max(now, due), late = time - due, skip = inst.real && note.joined ? inst.skip || 0.13 : 0, { src, rate, gain, begin } = this.engine.sample(this.sound, note.n), env = ctx.createGain(), full = gain * [1, 0.92, 0.92, 1][v];
+    const swell = late > 0.02 ? 0.05 : inst.struck ? 0 : note.hit ? Math.min(0.06, inst.attack) : skip ? 0.11 : inst.attack, peak = note.hit && !inst.struck && late <= 0.02 ? 1.75 : 1; // a replayed note leans in, then settles
     if (swell) { env.gain.setValueAtTime(0, time); env.gain.linearRampToValueAtTime(full * peak, time + swell); if (peak > 1) env.gain.setTargetAtTime(full, time + swell + 0.05, 0.22); } else env.gain.setValueAtTime(full, time);
     if (note.to !== undefined && note.g > 0.04) for (let i = 0; i <= 14; i++) { const x = end - note.g + note.g * i / 14, y = rate * 2 ** ((note.to - note.n) * ease(i / 14) / 12); if (x > time) i ? src.playbackRate.linearRampToValueAtTime(y, x) : src.playbackRate.setValueAtTime(y, x); }
-    env.gain.setTargetAtTime(0, Math.max(end - (inst.struck || final ? 0 : 0.02), time + swell), let_go * (note.over && !inst.struck ? 1.6 : 1));
+    env.gain.setTargetAtTime(0, Math.max(end - (inst.struck || final ? 0 : inst.real && !note.over ? 0.04 : 0.02), time + swell), let_go * (inst.struck ? 1 : note.over ? 1.6 : inst.real ? 0.55 : 1));
     const mine = inst.struck ? [] : voice.shakes.filter(([on, off]) => on < (final ? piece.length : note.e) && off > note.t);
     if (mine.length) { const g = ctx.createGain(); g.gain.value = 0; const depth = rate * (2 ** (piece.vib[1] * inst.shake / 1200) - 1); this.lfo.connect(g).connect(src.playbackRate); mine.forEach(([on, off]) => { g.gain.setTargetAtTime(depth, Math.max(time, b + on), VIB_IN); g.gain.setTargetAtTime(0, Math.max(time, b + off), VIB_OUT); }); src.addEventListener('ended', () => { try { this.lfo.disconnect(g); } catch {} }); }
-    src.connect(env).connect(this.seats[v]); begin(time, late); src.stop(end + let_go * 7);
+    src.connect(env).connect(this.seats[v]); begin(time, late + skip); src.stop(end + let_go * 7);
     this.sources.push(src); src.addEventListener('ended', () => { env.disconnect(); this.sources = this.sources.filter(q => q !== src); });
   }
   stop(fade = 1.1) {

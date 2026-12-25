@@ -69,13 +69,14 @@ function status() {
   const now = changed(); $('#saved').textContent = now ? 'Not saved yet' : draft.isNew ? 'New track' : 'No changes';
   try { if (now) localStorage.setItem(DRAFT, JSON.stringify({ draft, base })); else localStorage.removeItem(DRAFT); } catch {}
 }
-// One small dialog for every "are you sure".
-function ask(title, text, yes, no) {
+// One small dialog for every "are you sure", and for naming things: with `name` it holds a text box and gives back what was typed.
+function ask(title, text, yes, no, name) {
   const box = $('#ask'); $('#asktitle').textContent = title; $('#asktext').textContent = text; $('#yes').textContent = yes; $('#no').textContent = no || ''; $('#no').hidden = !no;
-  box.returnValue = ''; box.showModal(); (no ? $('#no') : $('#yes')).focus();
-  return new Promise(done => box.addEventListener('close', () => done(box.returnValue === 'yes'), { once: true }));
+  const typed = $('#newname'), naming = name !== undefined; typed.hidden = !naming; $('#asktext').hidden = !text; typed.value = name || '';
+  box.returnValue = ''; box.showModal(); if (naming) { typed.focus(); typed.select(); } else (no ? $('#no') : $('#yes')).focus();
+  return new Promise(done => box.addEventListener('close', () => done(box.returnValue === 'yes' && (naming ? typed.value.trim() : true)), { once: true }));
 }
-$('#ask').addEventListener('keydown', e => e.stopPropagation());
+$('#ask').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter' && e.target.id === 'newname') { e.preventDefault(); $('#ask').close('yes'); } });
 $('#yes').addEventListener('click', () => $('#ask').close('yes')); $('#no').addEventListener('click', () => $('#ask').close(''));
 // Every change goes through here: remember the old version, change, save, redraw, and keep the music going.
 function change(fn, before = copy(draft)) {
@@ -107,14 +108,14 @@ function lineOf(v) {
   let d = '';
   draft.steps.forEach((s, i) => {
     const n = s.n[v]; if (n === null) return;
-    const xa = X[i], xb = X[i + 1], w = xb - xa, y = yOf(n), prev = i ? draft.steps[i - 1].n[v] : null, next = draft.steps[i + 1], joins = prev !== null;
+    const xa = X[i], xb = X[i + 1], w = xb - xa, y = yOf(n), prev = i ? draft.steps[i - 1].n[v] : null, next = draft.steps[i + 1], joins = prev !== null && (prev === n || !s.again?.[v]);
     if (!joins) d += `M${f1(xa + 7)} ${f1(y)}`;
-    const m = next ? next.n[v] : null, moves = m !== null && m !== n;
+    const m = next ? next.n[v] : null, moves = m !== null && m !== n && !next.again?.[v];
     if (moves) {
       const slide = Math.min(20, w * 0.36), from = prev === n ? xa + 24 : xa + Math.max(24, w * 0.48), to = xb - slide;
       if (to - from > 14) { d += `L${f1(from)} ${f1(y)}`; for (let x = from + 1.5; x <= to; x += 1.5) d += `L${f1(x)} ${f1(y + 2.8 * Math.min(1, (x - from) / 14, (to - x) / 6) * Math.sin((x - from) * 0.55))}`; }
       d += `L${f1(to)} ${f1(y)}C${f1(xb - slide * 0.45)} ${f1(y)} ${f1(xb - slide * 0.55)} ${f1(yOf(m))} ${f1(xb)} ${f1(yOf(m))}`;
-    } else d += `L${f1(m === null ? xb - 7 : xb)} ${f1(y)}`;
+    } else d += `L${f1(m !== n ? xb - 7 : xb)} ${f1(y)}`;
   });
   return d;
 }
@@ -146,7 +147,7 @@ function draw() {
       const on = i === at && v === who, y = f1(n === null ? hgt - FOOT - 18 : yOf(n));
       if (n === null) { if (on) out.push(`<circle cx="${cx}" cy="${y}" r="12" fill="none" stroke="${COLORS[v]}" stroke-width="2" stroke-dasharray="3 4.5"/>`); return; }
       if (on) out.push(`<circle cx="${cx}" cy="${y}" r="20" fill="${COLORS[v]}" fill-opacity=".28" stroke="#fff" stroke-width="2"/>`);
-      if (i && draft.steps[i - 1].n[v] === n && resung(i, v)) out.push(`<circle cx="${cx}" cy="${y}" r="18" fill="none" stroke="${COLORS[v]}" stroke-width="2" stroke-opacity=".75"/>`); // sung again
+      if (i && draft.steps[i - 1].n[v] !== null && (draft.steps[i].again?.[v] || (draft.replay && draft.steps[i - 1].n[v] === n))) out.push(`<circle cx="${cx}" cy="${y}" r="18" fill="none" stroke="${COLORS[v]}" stroke-width="2" stroke-opacity=".75"/>`); // sung again
       out.push(`<circle class="dot" data-i="${i}" data-v="${v}" cx="${cx}" cy="${y}" r="14.5" fill="${COLORS[v]}"/><text x="${cx}" y="${f1(+y + 4.2)}" text-anchor="middle" font-size="${names[v].length > 1 ? 11 : 12.5}" font-weight="600" fill="#1a1030">${names[v]}<tspan font-size="${names[v].length > 1 ? 10 : 11}">${octave(n, names[v])}</tspan></text>`);
     });
   });
@@ -165,7 +166,7 @@ function labels() {
   const n = step().n[who], prev = at ? draft.steps[at - 1].n[who] : null, same = n !== null && prev === n;
   $('#who').style.background = COLORS[who]; $('#whatnote').textContent = `${WHO[who]} ${n === null ? 'off' : (x => x + octave(n, x))(nameChord(step().n, tone).names[who])}`;
   $('#mute span').textContent = n === null ? 'Bring back' : 'Silence'; $('#up').disabled = n === null || n >= HIGH; $('#down').disabled = n === null || n <= LOW;
-  $('#again').disabled = !same || !!draft.replay; $('#again').setAttribute('aria-pressed', !!(same && resung(at, who)));
+  $('#again').setAttribute('aria-pressed', !!(prev !== null && n !== null && (step().again?.[who] || (same && draft.replay))));
   $('#voice span').textContent = INSTRUMENTS[draft.sound || 'organ'].name; $('#replay').setAttribute('aria-checked', !!draft.replay);
   const d = +step().d.toFixed(2); $('#beats b').textContent = d; $('#beats span').textContent = d === 1 ? 'beat' : 'beats';
   $('#shorter').disabled = step().d <= 0.5; $('#longer').disabled = step().d >= 16; $('#split').disabled = step().d < 1; $('#remove').disabled = draft.steps.length < 2; $('#undo').disabled = !undo.length;
@@ -306,7 +307,13 @@ const act = {
   mute: () => { change(() => { const s = step(); if (s.n[who] !== null) s.n[who] = null; else s.n[who] = draft.steps[at - 1]?.n[who] ?? draft.steps.find(q => q.n[who] !== null)?.n[who] ?? [50, 57, 65, 74][who]; }); solo(); },
   voice: () => app.openSounds($('#voice'), draft.name, draft.sound || 'organ', draft.drama || 0, (sound, drama) => { change(() => { draft.sound = sound; draft.drama = drama; }); solo(); }),
   replay: () => change(() => draft.replay = !draft.replay),
-  again: () => change(() => { const s = step(); s.again ||= [false, false, false, false]; s.again[who] = !s.again[who]; }),
+  again: () => {
+    const n = step().n[who], prev = at ? draft.steps[at - 1].n[who] : null;
+    if (n === null) return app.tell('This singer is silent here');
+    if (prev === null) return app.tell('This note already starts fresh');
+    if (draft.replay && prev === n) return app.tell('Replay held already does this');
+    change(() => { const s = step(); s.again ||= [false, false, false, false]; s.again[who] = !s.again[who]; }); solo();
+  },
   split: () => change(() => { const s = step(), half = copy(s); s.d /= 2; half.d = s.d; delete half.again; draft.steps.splice(at + 1, 0, half); fresh = ++at; }),
   dupe: () => change(() => { const s = copy(step()); delete s.again; draft.steps.splice(at + 1, 0, s); fresh = ++at; }),
   remove: () => change(() => draft.steps.splice(at, 1)),
@@ -324,6 +331,7 @@ const dim = () => { const b = lit; lit = null; if (b) setTimeout(() => { if (b !
 E.addEventListener('pointerdown', e => { const b = e.target.closest('button'); dim(); if (b && !b.disabled) { lit = b; litAt = performance.now(); b.classList.add('hit'); } });
 ['pointerup', 'pointercancel'].forEach(n => addEventListener(n, dim));
 Object.keys(act).forEach(id => $('#' + id).addEventListener('click', act[id]));
+$('#pencil').addEventListener('click', () => { $('#trackname').focus(); $('#trackname').select(); });
 $('#trackname').addEventListener('change', e => { const name = e.target.value.trim() || 'My track'; e.target.value = name; if (name !== draft.name) change(() => draft.name = name); });
 $('#speed').addEventListener('input', e => $('#bpm').textContent = e.target.value);
 $('#speed').addEventListener('change', e => { change(() => draft.bpm = +e.target.value); showSpeed(); });
@@ -351,7 +359,7 @@ document.addEventListener('click', e => {
   const b = e.target.closest('.dots'); if (!b) return;
   if (!menu.hidden && dots === b) return shut();
   shut(); dots = b; const id = b.dataset.id, mine = !BUILTIN.has(id);
-  $('#change').hidden = $('#scrap').hidden = !mine;
+  $('#change').hidden = $('#rename').hidden = $('#scrap').hidden = !mine;
   menu.hidden = false; b.setAttribute('aria-expanded', 'true');
   const r = b.getBoundingClientRect(), h = menu.offsetHeight, under = r.bottom + 6 + h < innerHeight - 12;
   menu.style.left = clamp(r.right - menu.offsetWidth, 12, innerWidth - menu.offsetWidth - 12) + 'px'; menu.style.top = (under ? r.bottom + 6 : Math.max(12, r.top - h - 6)) + 'px';
@@ -371,6 +379,11 @@ const pick = {
     for (let i = 1; ; i++) { t.name = stem + ' copy' + (i > 1 ? ' ' + i : ''); if (!tracks.some(q => q.name === t.name)) break; }
     tracks.push(t); save(); if (!saving) { tracks.pop(); ask('Couldn’t save', 'This browser isn’t letting the app store anything.', 'OK'); return; }
     app.setPiece(toPiece(t)); app.reveal(t.id);
+  },
+  rename: async id => {
+    const name = await ask('Rename track', '', 'Rename', 'Cancel', nameOf(id)), t = tracks.find(q => q.id === id); if (!name || !t || name === t.name) return;
+    const was = t.name; t.name = name; save(); if (!saving) { t.name = was; ask('Couldn’t save', 'This browser isn’t letting the app store anything.', 'OK'); return; }
+    app.rename(id, name);
   },
   scrap: async id => { if (!await ask('Delete this track?', `“${nameOf(id)}” will be gone for good.`, 'Delete', 'Keep it')) return; tracks = tracks.filter(t => t.id !== id); save(); app.removePiece(id); }
 };
