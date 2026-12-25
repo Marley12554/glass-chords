@@ -13,16 +13,16 @@ const copy = x => JSON.parse(JSON.stringify(x));
 
 // A saved track, turned into something the player understands.
 function toPiece(t) {
-  return prepare({ id: t.id, mood: t.name, line: 'Made by you', about: 'Your own track, saved on this device', own: true, sky: t.sky || 'nebula', ownSky: t.sky === 'desert', beat: 60 / t.bpm, glide: t.glide ?? 0.4, vib: t.vib || [5.5, 28], lead: 2, sound: INSTRUMENTS[t.sound] ? t.sound : 'organ', drama: t.drama || 0, replay: !!t.replay, wet: t.wet ?? 0.34, gain: t.gain ?? 1, colors: COLORS, steps: t.steps });
+  return prepare({ id: t.id, mood: t.name, line: 'Made by you', about: 'Your own track, saved on this device', own: true, backdrop: t.backdrop || null, beat: 60 / t.bpm, glide: t.glide ?? 0.4, vib: t.vib || [5.5, 28], lead: 2, sound: INSTRUMENTS[t.sound] ? t.sound : 'organ', drama: t.drama || 0, replay: !!t.replay, wet: t.wet ?? 0.34, gain: t.gain ?? 1, colors: COLORS, steps: t.steps });
 }
 const BUILTIN = new Set(PIECES.map(p => p.id)); // prebuilt tracks can be duplicated, never edited or deleted
 const newId = () => 'my-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
-const fromPiece = p => ({ id: p.id, name: p.mood, bpm: 60 / p.beat, ...(p.replay ? { replay: true } : {}), sound: p.sound || 'organ', drama: p.drama || 0, sky: p.sky, glide: p.glide, vib: p.vib, wet: p.wet, gain: p.gain, steps: p.chords.map(c => ({ d: +(c.d / p.beat).toFixed(3), n: [...c.notes], ...(c.again ? { again: [...c.again] } : {}) })) });
+const fromPiece = p => ({ id: p.id, name: p.mood, bpm: 60 / p.beat, ...(p.replay ? { replay: true } : {}), sound: p.sound || 'organ', drama: p.drama || 0, backdrop: p.backdrop || null, glide: p.glide, vib: p.vib, wet: p.wet, gain: p.gain, steps: p.chords.map(c => ({ d: +(c.d / p.beat).toFixed(3), n: [...c.notes], ...(c.again ? { again: [...c.again] } : {}) })) });
 const trackOf = id => copy(tracks.find(t => t.id === id) || fromPiece(PIECES.find(p => p.id === id)));
 const valid = t => t && t.id && Array.isArray(t.steps) && t.steps.length && t.steps.every(s => s.d > 0 && Array.isArray(s.n) && s.n.length === 4);
 // What a track sounds like and is called, for telling whether anything really changed.
 const mark = t => JSON.stringify([t.name, +t.bpm.toFixed(3), !!t.replay, t.sound || 'organ', t.drama || 0, t.steps.map(s => [+s.d.toFixed(3), s.n, s.again?.some(Boolean) ? s.again : 0])]);
-tracks = tracks.filter(valid);
+tracks = tracks.filter(valid); tracks.forEach(t => { if (t.sky === 'desert' && t.backdrop === undefined) t.backdrop = 'desert'; delete t.sky; });
 // For a short while prebuilt tracks could be edited in place. Any such version is kept, as a track of your own.
 if (tracks.some(t => BUILTIN.has(t.id))) { tracks.forEach(t => { if (BUILTIN.has(t.id)) { t.id = newId(); t.name = ('My ' + t.name).slice(0, 24); } }); save(); }
 tracks.forEach(t => app.setPiece(toPiece(t)));
@@ -41,7 +41,7 @@ const changed = () => mark(draft) !== base;
 function open(track, was = mark(track), isNew = false) {
   app.halt(0.5); draft = track; base = was;
   undo = []; at = 0; who = 3; pos = cam = fling = 0; camTo = null; span = null; draft.isNew = isNew;
-  E.hidden = false; app.setEditing(true, [...E.querySelectorAll('[data-pane]')]);
+  E.hidden = false; app.setEditing(true, [...E.querySelectorAll('[data-pane]')]); app.showSky(draft);
   $('#trackname').value = draft.name; showSpeed(); draw(); status(); svg.focus({ preventScroll: true });
   cancelAnimationFrame(raf); last = 0; raf = requestAnimationFrame(tick);
 }
@@ -49,7 +49,7 @@ const startNew = () => open({ id: newId(), name: 'My track', bpm: 66, steps: [1,
 function close() {
   app.closeSounds(); stop(); held?.hush(); cancelAnimationFrame(raf); hand = null;
   try { localStorage.removeItem(DRAFT); } catch {}
-  E.hidden = true; app.setEditing(false); draft = null;
+  E.hidden = true; app.setEditing(false); app.showSky(null); draft = null;
 }
 async function cancel() {
   if (changed() && !await ask('Discard your changes?', draft.isNew ? `“${draft.name}” won’t be kept.` : `“${draft.name}” will go back to how it was before you opened it.`, 'Discard', 'Keep editing')) return;
@@ -232,6 +232,7 @@ setInterval(() => {
   stop(1.4); if (hand) return; pos = 0; at = 0; draw(); camTo = 0; // the song is done: back to the top, ready to play again
 }, 250);
 app.onLoop = () => session?.setPasses();
+app.keepScene = (id, backdrop) => { const t = tracks.find(q => q.id === id); if (t) { t.backdrop = backdrop; save(); } };
 app.keepOwn = (id, sound, drama) => { const t = tracks.find(q => q.id === id); if (t) { t.sound = sound; t.drama = drama; save(); } };
 // Runs every frame: the bar follows the music, and the roll follows the bar.
 let last = 0, lastRead = -1;
@@ -382,6 +383,7 @@ const pick = {
     tracks.push(t); save(); if (!saving) { tracks.pop(); ask('Couldn’t save', 'This browser isn’t letting the app store anything.', 'OK'); return; }
     app.setPiece(toPiece(t)); app.reveal(t.id);
   },
+  scene: id => app.openBackdrops(dots, PIECES.find(p => p.id === id)),
   rename: async id => {
     const name = await ask('Rename track', '', 'Rename', 'Cancel', nameOf(id)), t = tracks.find(q => q.id === id); if (!name || !t || name === t.name) return;
     const was = t.name; t.name = name; save(); if (!saving) { t.name = was; ask('Couldn’t save', 'This browser isn’t letting the app store anything.', 'OK'); return; }

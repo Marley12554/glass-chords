@@ -189,7 +189,7 @@ const PIECES = [
   },
   {
     id: 'dune', sound: 'voices', mood: 'Dune', line: 'The sand shifts by a half step', about: 'Built on the chords of Hans Zimmer’s Paul’s Dream, in a new arrangement',
-    sky: 'desert', ownSky: true, drama: 0.75, beat: 0.92, glide: 0.45, vib: [5.0, 30], lead: 2, wet: 0.42, gain: 0.96,
+    backdrop: 'desert', drama: 0.75, beat: 0.92, glide: 0.45, vib: [5.0, 30], lead: 2, wet: 0.42, gain: 0.96,
     colors: ['#e2703a', '#f0a04b', '#ffd27a', '#fff3dc'],
     score: `4 Dm D3 A3 F4 D5
 4 Bb Bb2 Bb3 F4 D5

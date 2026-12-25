@@ -60,6 +60,10 @@ button,input{font:inherit;color:inherit}
 #sounds #soundlist{flex:1}#soundlist{position:relative;min-height:0;overflow-y:auto;overscroll-behavior:contain;margin:0 -16px;padding:2px 16px 14px;-webkit-overflow-scrolling:touch;-webkit-mask:linear-gradient(#000 calc(100% - 22px),transparent);mask:linear-gradient(#000 calc(100% - 22px),transparent)}#soundlist h3{margin:16px 4px 8px;font-weight:600;font-size:14px;color:var(--soft)}#soundlist h3:first-child{margin-top:0}#soundlist>div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}#soundlist button{height:44px;padding:0 4px;border:0;border-radius:16px;font-size:13.5px;letter-spacing:-.01em;font-weight:600;white-space:nowrap;background:rgba(150,172,255,.18);cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}#soundlist [aria-pressed=true]{background:#fff;color:#141a45}#sounds :focus-visible{outline:2.5px solid #fff;outline-offset:2px}
 #sounds label{display:flex;align-items:baseline;gap:9px;margin:10px 4px 0;font-size:13px;color:var(--soft)}#sounds label b{font-size:17px;font-weight:600;color:#fff}
 #drama{appearance:none;-webkit-appearance:none;width:100%;height:44px;margin:0;background:none;cursor:pointer}#drama::-webkit-slider-runnable-track{height:7px;border-radius:4px;background:linear-gradient(90deg,#ffb054,#ff5a4d) 0/var(--v,0%) 100% no-repeat,rgba(255,255,255,.25)}#drama::-webkit-slider-thumb{-webkit-appearance:none;width:30px;height:22px;border-radius:11px;margin-top:-7.5px;background:#fff;box-shadow:0 2px 7px rgba(0,0,0,.4)}#drama::-moz-range-track{height:7px;border-radius:4px;background:rgba(255,255,255,.25)}#drama::-moz-range-thumb{width:30px;height:22px;border:0;border-radius:11px;background:#fff}
+#backdrops{position:fixed;z-index:6;width:min(400px,calc(100vw - 24px));padding:16px;border-radius:28px;background:rgba(10,15,48,.94);box-shadow:inset 0 0 0 1px rgba(255,255,255,.28),0 14px 44px rgba(0,0,0,.5);text-shadow:none}#backdrops[hidden]{display:none}#backdrops h2{margin:0 4px 14px;font-weight:600;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#scenes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px 10px}#scenes button{border:0;padding:0;background:none;font-size:13px;font-weight:600;letter-spacing:-.01em;white-space:nowrap;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;outline:0}
+#scenes i{display:block;height:48px;margin-bottom:6px;border-radius:15px;background-size:cover;box-shadow:inset 0 1px 1.5px rgba(255,255,255,.5)}#scenes i.none{box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.45);background:linear-gradient(to top right,transparent calc(50% - 1px),rgba(255,255,255,.55) 50%,transparent calc(50% + 1px))}
+#scenes [aria-pressed=true] i{box-shadow:0 0 0 2.5px rgb(10,15,48),0 0 0 5px #fff}#scenes :focus-visible i{outline:2px solid #fff;outline-offset:6px}
 .tell{position:fixed;z-index:7;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);padding:11px 20px;border-radius:22px;white-space:nowrap;font-weight:600;font-size:15px;background:rgba(14,20,58,.95);box-shadow:inset 0 0 0 1px rgba(255,255,255,.35)}
 #vol{display:flex;align-items:center;gap:8px;height:44px}
 #vol svg{width:18px;height:18px;flex:none;filter:drop-shadow(0 1px 3px rgba(0,0,0,.4))}
@@ -147,7 +151,7 @@ footer small{white-space:nowrap;font-size:12.5px;line-height:1.2;color:rgba(255,
 // Keeps an installed copy current. The app opens instantly from its saved copy, then asks the
 // server which build is newest. A newer one is downloaded, checked, saved, and switched to.
 {
-const BUILD = '271d71cc8135', CACHE = 'glass-chords';
+const BUILD = 'a83ec3f8860e', CACHE = 'glass-chords';
 const session = { get(k) { try { return sessionStorage.getItem(k); } catch { return null; } }, set(k, v) { try { sessionStorage.setItem(k, v); } catch {} }, drop(k) { try { sessionStorage.removeItem(k); } catch {} } };
 const home = new URL('./', location.href).href;
 let pill = null, busy = false, touched = false, waiting = '';
@@ -221,7 +225,8 @@ addEventListener('online', check);
   <footer><button type="button" id="replay" role="switch" aria-checked="false"><i></i>Replay held</button><button type="button" id="voice" aria-haspopup="dialog" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 17.5V5l11-2v12.5"/><circle cx="6" cy="17.5" r="3"/><circle cx="17" cy="15.5" r="3"/></svg><span></span></button><div><span id="count"></span><small id="saved"></small></div></footer>
 </section>
 <div id="sounds" role="dialog" aria-labelledby="soundtitle" hidden><h2 id="soundtitle"></h2><div id="soundlist"></div><label for="drama"><b>Drama</b><span>Bigger hall, swells, deep bass, drums</span></label><input id="drama" type="range" min="0" max="100" step="5"></div>
-<div id="menu" role="menu" hidden><button type="button" role="menuitem" id="dupetrack">Duplicate</button><button type="button" role="menuitem" id="change">Edit</button><button type="button" role="menuitem" id="rename">Rename</button><button type="button" role="menuitem" id="scrap">Delete</button></div>
+<div id="backdrops" role="dialog" aria-labelledby="backdroptitle" hidden><h2 id="backdroptitle"></h2><div id="scenes"></div></div>
+<div id="menu" role="menu" hidden><button type="button" role="menuitem" id="dupetrack">Duplicate</button><button type="button" role="menuitem" id="change">Edit</button><button type="button" role="menuitem" id="scene">Backdrop</button><button type="button" role="menuitem" id="rename">Rename</button><button type="button" role="menuitem" id="scrap">Delete</button></div>
 <dialog id="ask" aria-labelledby="asktitle" aria-describedby="asktext"><h2 id="asktitle"></h2><p id="asktext"></p><input id="newname" type="text" maxlength="24" aria-labelledby="asktitle" autocomplete="off" enterkeyhint="done"><div><button type="button" id="no"></button><button type="button" id="yes"></button></div></dialog>
 
 <script>
@@ -464,7 +469,7 @@ const PIECES = [
   },
   {
     id: 'dune', sound: 'voices', mood: 'Dune', line: 'The sand shifts by a half step', about: 'Built on the chords of Hans Zimmer’s Paul’s Dream, in a new arrangement',
-    sky: 'desert', ownSky: true, drama: 0.75, beat: 0.92, glide: 0.45, vib: [5.0, 30], lead: 2, wet: 0.42, gain: 0.96,
+    backdrop: 'desert', drama: 0.75, beat: 0.92, glide: 0.45, vib: [5.0, 30], lead: 2, wet: 0.42, gain: 0.96,
     colors: ['#e2703a', '#f0a04b', '#ffd27a', '#fff3dc'],
     score: `4 Dm D3 A3 F4 D5
 4 Bb Bb2 Bb3 F4 D5
@@ -1125,6 +1130,11 @@ function wake() {
 let picks = {}; try { picks = JSON.parse(store.get('sounds')) || {}; } catch {}
 PIECES.forEach(p => { const pick = picks[p.id]; if (pick && INSTRUMENTS[pick[0]]) { p.sound = pick[0]; p.drama = pick[1]; arrange(p); } });
 
+// And their own backdrops. A backdrop is a sky's id, 'gradient:' and a palette's id, or nothing, for the one chosen at the top of the app.
+let scenes = {}; try { scenes = JSON.parse(store.get('backdrops')) || {}; } catch {}
+const knownScene = b => { const [sky, colors] = (b || '').split(':'); return !!SKIES.find(s => s.id === sky) && (sky !== 'gradient' || !!PALETTES.find(p => p.id === colors)); };
+PIECES.forEach(p => { if (p.id in scenes) p.backdrop = knownScene(scenes[p.id]) ? scenes[p.id] : null; });
+
 let recent = PIECES[0], pending = null; // recent: what the player's buttons act on. pending: waiting for its sound to load
 const showDeck = () => { const on = !!(live || pending); $('#deckplay').setAttribute('aria-pressed', on); $('#deckplay').setAttribute('aria-label', (on ? 'Stop ' : 'Play ') + recent.mood); $('#sound span').textContent = instrumentOf(recent).name; $('#sound').classList.toggle('wait', !!pending); };
 function play(piece) {
@@ -1132,7 +1142,7 @@ function play(piece) {
   const again = (live?.piece || pending) === piece;
   halt(again ? 1.4 : 1.0);
   if (again) return;
-  recent = pending = piece; $('#play-' + piece.id).setAttribute('aria-pressed', 'true'); showDeck();
+  recent = pending = piece; $('#play-' + piece.id).setAttribute('aria-pressed', 'true'); showDeck(); showSky(piece);
   whenReady(piece, () => { if (pending === piece) { pending = null; begin(piece); } });
 }
 function whenReady(piece, go) { if (engine.prepared(piece)) go(); else engine.prepare(piece).then(go, () => { tell(instrumentOf(piece).name + ' didn’t load. Playing the organ.'); go(); }); }
@@ -1143,14 +1153,14 @@ function begin(piece) {
   live = { piece, session, now: -0.12, alpha: 1, level: 1, playing: true };
   visuals.push(live); clock = engine.ctx.currentTime; lastChord = -1;
   $('#title').textContent = piece.mood; $('#how').textContent = piece.about; showDeck();
-  if (piece.ownSky) setSky(piece.sky); else setSky(skyChoice);
+  showSky(piece);
 }
 function halt(fade) {
-  if (pending) { $('#play-' + pending.id)?.setAttribute('aria-pressed', 'false'); pending = null; showDeck(); }
+  if (pending) { $('#play-' + pending.id)?.setAttribute('aria-pressed', 'false'); pending = null; showDeck(); showSky(null); }
   if (!live) return;
   live.session.stop(fade); live.playing = false;
   $('#play-' + live.piece.id)?.setAttribute('aria-pressed', 'false');
-  live = null; setSky(skyChoice); showDeck();
+  live = null; showSky(null); showDeck();
   $('#title').textContent = 'Glass chords'; $('#how').textContent = HINT; $('#chord').textContent = '';
 }
 // A new sound takes over mid-song, from the same spot.
@@ -1187,6 +1197,24 @@ $('#drama').addEventListener('input', fillDrama); $('#drama').addEventListener('
 document.addEventListener('pointerdown', e => { if (!sounds.hidden && !sounds.contains(e.target) && !picking.anchor.contains(e.target)) closeSounds(); });
 sounds.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape') closeSounds(true); }); addEventListener('resize', () => closeSounds());
 $('#sound').addEventListener('click', () => { const p = recent; openSounds($('#sound'), p.mood, p.sound || 'organ', p.drama || 0, (sound, drama) => setSound(p, sound, drama)); });
+// ---------- A backdrop for each track ----------
+const backdrops = $('#backdrops'); let dressing = null, keepScene = null;
+$('#scenes').innerHTML = [['', 'Same as app', ''], ...SKIES.filter(s => s.id !== 'gradient').map(s => [s.id, s.name, s.dot]), ...PALETTES.map(p => ['gradient:' + p.id, p.name, p.multi ? 'linear-gradient(110deg,#ff5f7a,#ffb54a,#3fe0a0,#4fb8ff,#8a6bff)' : `linear-gradient(110deg,${p.c.join()})`])]
+  .map(([id, name, look]) => `<button type="button" data-scene="${id}" aria-pressed="false"><i${look ? ` style="background-image:${look}"` : ' class="none"'}></i>${name}</button>`).join('');
+const markScene = () => backdrops.querySelectorAll('[data-scene]').forEach(b => b.setAttribute('aria-pressed', b.dataset.scene === (dressing.piece.backdrop || '')));
+function openBackdrops(anchor, piece) {
+  dressing = { anchor, piece }; $('#backdroptitle').textContent = 'Backdrop for ' + piece.mood; markScene(); backdrops.hidden = false; showSky(piece);
+  const r = anchor.getBoundingClientRect(), h = backdrops.offsetHeight, w = backdrops.offsetWidth, under = r.bottom + 8 + h < innerHeight - 10;
+  backdrops.style.left = clamp(r.right - w, 12, innerWidth - w - 12) + 'px'; backdrops.style.top = clamp(under ? r.bottom + 8 : r.top - h - 8, 12, Math.max(12, innerHeight - h - 12)) + 'px';
+}
+function closeBackdrops(focus) { if (backdrops.hidden) return; backdrops.hidden = true; if (!editing) showSky(live?.piece || pending); if (focus) dressing.anchor.focus(); }
+$('#scenes').addEventListener('click', e => {
+  const b = e.target.closest('[data-scene]'); if (!b) return; const p = dressing.piece; p.backdrop = b.dataset.scene || null;
+  if (p.own) keepScene?.(p.id, p.backdrop); else { scenes[p.id] = p.backdrop; store.set('backdrops', JSON.stringify(scenes)); }
+  markScene(); showSky(p);
+});
+document.addEventListener('pointerdown', e => { if (!backdrops.contains(e.target)) closeBackdrops(); });
+backdrops.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape') closeBackdrops(true); }); addEventListener('resize', () => closeBackdrops());
 // Once the app has settled, quietly fetch the recordings your tracks use, so they work offline. Any other sound is kept once you've tried it.
 if (navigator.serviceWorker && location.protocol === 'https:') setTimeout(async () => { for (const id of new Set([...PIECES.map(p => p.sound), 'drum'])) try { if (ZONES[id]) await fetch(ZONES[id].file); } catch { break; } }, 6000);
 setInterval(() => { if (!live) return; if (live.session.over) halt(1.4); else live.session.scheduleTo(engine.ctx.currentTime + 3); }, 250);
@@ -1239,12 +1267,18 @@ function setSky(id) {
   oldSky = sky; sky = next; skyMix = oldSky ? 0 : 1;
 }
 // The colour picker behind the rainbow dot.
-let palette = PALETTES.find(p => p.id === store.get('palette')) || PALETTES[0];
+let palette = PALETTES.find(p => p.id === store.get('palette')) || PALETTES[0], shown = palette; // shown: the colors on screen, which may be a track's own
+// Puts up a track's own backdrop, or the app's if it has none.
+function showSky(piece) {
+  const [id, colors] = (piece?.backdrop || skyChoice).split(':');
+  if (id === 'gradient') shown = PALETTES.find(p => p.id === colors) || palette;
+  setSky(id);
+}
 const linear = p => p.c.flatMap(rgb).map(x => x * 1.05), inks = Float32Array.from(linear(palette)); let rainbow = palette.multi ? 1 : 0;
 const picker = $('#palette');
 picker.innerHTML = PALETTES.map(p => `<button type="button" id="palette-${p.id}" aria-pressed="false"><i style="background-image:${p.multi ? 'linear-gradient(110deg,#ff5f7a,#ffb54a,#f6e55f,#3fe0a0,#4fb8ff,#8a6bff,#ff5fc8,#ff5f7a)' : `linear-gradient(110deg,${[...p.c, p.c[0]].join()})`}"></i>${p.name}</button>`).join('');
 function choosePalette(p) {
-  palette = p; store.set('palette', p.id); chooseSky('gradient');
+  palette = shown = p; store.set('palette', p.id); chooseSky('gradient');
   PALETTES.forEach(q => $('#palette-' + q.id).setAttribute('aria-pressed', q === p));
 }
 PALETTES.forEach(p => $('#palette-' + p.id).addEventListener('click', () => choosePalette(p)));
@@ -1256,7 +1290,7 @@ function chooseSky(id) {
   skyChoice = id; store.set('sky', id);
   $('#sky-' + id).checked = true;
   $('#skyName').textContent = id === 'gradient' ? palette.name : SKIES.find(s => s.id === id).name;
-  setSky(id);
+  showSky(null);
 }
 $('#skies').addEventListener('change', e => { chooseSky(e.target.value); if (e.target.value !== 'gradient') showPicker(false); });
 const saved = store.get('sky');
@@ -1278,7 +1312,7 @@ function follow() {
   const to = clamp(page.scrollTop, 0, Math.max(0, page.scrollHeight - page.clientHeight));
   if (to !== scrolled) { scrolled = to; list.style.transform = `translate3d(0,${-to}px,0)`; }
 }
-page.addEventListener('scroll', follow, { passive: true }); page.addEventListener('scroll', () => closeSounds(), { passive: true });
+page.addEventListener('scroll', follow, { passive: true }); page.addEventListener('scroll', () => { closeSounds(); closeBackdrops(); }, { passive: true });
 let W = 1, H = 1, clipTop = -999, miniDirty = true; // clipTop: where glass fades out under a phone's clock
 const stage = panes.find(p => p.stage);
 // iOS can move things after launch (the status bar area, the screen height) without a resize event,
@@ -1324,7 +1358,7 @@ panes.forEach(wire);
 
 // ---------- What the editor needs from here ----------
 globalThis.GlassApp = {
-  engine: wake, halt, tell, openSounds, closeSounds, whenReady, set keepOwn(fn) { keepOwn = fn; }, set onLoop(fn) { onLoop = fn; },
+  engine: wake, halt, tell, openSounds, closeSounds, openBackdrops, showSky, get scene() { return sky.id === 'gradient' ? 'gradient:' + shown.id : sky.id; }, whenReady, set keepScene(fn) { keepScene = fn; }, set keepOwn(fn) { keepOwn = fn; }, set onLoop(fn) { onLoop = fn; },
   setEditing(on, glass = []) { editing = on; desk = glass.map(el => Object.assign(paneFor(el), { calm: +el.dataset.pane, sx: 1, sy: 1 })); page.style.visibility = on ? 'hidden' : ''; if (!on) { miniDirty = true; layout(); } },
   // Adds a track, or changes one that is already here without moving its tile.
   setPiece(piece) {
@@ -1608,7 +1642,7 @@ function step(dt) {
     v.end ??= v.now; v.now += dt; v.alpha -= dt * 0.55; if (v.alpha <= 0) visuals.splice(i, 1);
   }
   speed = mix(speed, live ? 1 : 0.45, 1 - Math.exp(-dt * 0.9)); travel += dt * (speed + energy * 0.5) * move;
-  { const k = 1 - Math.exp(-dt * 2.6), to = linear(palette); inks.forEach((x, i) => inks[i] = mix(x, to[i], k)); rainbow = mix(rainbow, palette.multi ? 1 : 0, k); }
+  { const k = 1 - Math.exp(-dt * 2.6), to = linear(shown); inks.forEach((x, i) => inks[i] = mix(x, to[i], k)); rainbow = mix(rainbow, shown.multi ? 1 : 0, k); }
   if (skyMix < 1) { skyMix = Math.min(1, skyMix + dt / 1.6); if (skyMix === 1) oldSky = null; }
   panes.forEach(p => {
     const goal = p.down ? 0.955 : p.over && p.piece ? 1.035 : 1, k = calm.matches ? 60 : 1;
@@ -1731,16 +1765,16 @@ const copy = x => JSON.parse(JSON.stringify(x));
 
 // A saved track, turned into something the player understands.
 function toPiece(t) {
-  return prepare({ id: t.id, mood: t.name, line: 'Made by you', about: 'Your own track, saved on this device', own: true, sky: t.sky || 'nebula', ownSky: t.sky === 'desert', beat: 60 / t.bpm, glide: t.glide ?? 0.4, vib: t.vib || [5.5, 28], lead: 2, sound: INSTRUMENTS[t.sound] ? t.sound : 'organ', drama: t.drama || 0, replay: !!t.replay, wet: t.wet ?? 0.34, gain: t.gain ?? 1, colors: COLORS, steps: t.steps });
+  return prepare({ id: t.id, mood: t.name, line: 'Made by you', about: 'Your own track, saved on this device', own: true, backdrop: t.backdrop || null, beat: 60 / t.bpm, glide: t.glide ?? 0.4, vib: t.vib || [5.5, 28], lead: 2, sound: INSTRUMENTS[t.sound] ? t.sound : 'organ', drama: t.drama || 0, replay: !!t.replay, wet: t.wet ?? 0.34, gain: t.gain ?? 1, colors: COLORS, steps: t.steps });
 }
 const BUILTIN = new Set(PIECES.map(p => p.id)); // prebuilt tracks can be duplicated, never edited or deleted
 const newId = () => 'my-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
-const fromPiece = p => ({ id: p.id, name: p.mood, bpm: 60 / p.beat, ...(p.replay ? { replay: true } : {}), sound: p.sound || 'organ', drama: p.drama || 0, sky: p.sky, glide: p.glide, vib: p.vib, wet: p.wet, gain: p.gain, steps: p.chords.map(c => ({ d: +(c.d / p.beat).toFixed(3), n: [...c.notes], ...(c.again ? { again: [...c.again] } : {}) })) });
+const fromPiece = p => ({ id: p.id, name: p.mood, bpm: 60 / p.beat, ...(p.replay ? { replay: true } : {}), sound: p.sound || 'organ', drama: p.drama || 0, backdrop: p.backdrop || null, glide: p.glide, vib: p.vib, wet: p.wet, gain: p.gain, steps: p.chords.map(c => ({ d: +(c.d / p.beat).toFixed(3), n: [...c.notes], ...(c.again ? { again: [...c.again] } : {}) })) });
 const trackOf = id => copy(tracks.find(t => t.id === id) || fromPiece(PIECES.find(p => p.id === id)));
 const valid = t => t && t.id && Array.isArray(t.steps) && t.steps.length && t.steps.every(s => s.d > 0 && Array.isArray(s.n) && s.n.length === 4);
 // What a track sounds like and is called, for telling whether anything really changed.
 const mark = t => JSON.stringify([t.name, +t.bpm.toFixed(3), !!t.replay, t.sound || 'organ', t.drama || 0, t.steps.map(s => [+s.d.toFixed(3), s.n, s.again?.some(Boolean) ? s.again : 0])]);
-tracks = tracks.filter(valid);
+tracks = tracks.filter(valid); tracks.forEach(t => { if (t.sky === 'desert' && t.backdrop === undefined) t.backdrop = 'desert'; delete t.sky; });
 // For a short while prebuilt tracks could be edited in place. Any such version is kept, as a track of your own.
 if (tracks.some(t => BUILTIN.has(t.id))) { tracks.forEach(t => { if (BUILTIN.has(t.id)) { t.id = newId(); t.name = ('My ' + t.name).slice(0, 24); } }); save(); }
 tracks.forEach(t => app.setPiece(toPiece(t)));
@@ -1759,7 +1793,7 @@ const changed = () => mark(draft) !== base;
 function open(track, was = mark(track), isNew = false) {
   app.halt(0.5); draft = track; base = was;
   undo = []; at = 0; who = 3; pos = cam = fling = 0; camTo = null; span = null; draft.isNew = isNew;
-  E.hidden = false; app.setEditing(true, [...E.querySelectorAll('[data-pane]')]);
+  E.hidden = false; app.setEditing(true, [...E.querySelectorAll('[data-pane]')]); app.showSky(draft);
   $('#trackname').value = draft.name; showSpeed(); draw(); status(); svg.focus({ preventScroll: true });
   cancelAnimationFrame(raf); last = 0; raf = requestAnimationFrame(tick);
 }
@@ -1767,7 +1801,7 @@ const startNew = () => open({ id: newId(), name: 'My track', bpm: 66, steps: [1,
 function close() {
   app.closeSounds(); stop(); held?.hush(); cancelAnimationFrame(raf); hand = null;
   try { localStorage.removeItem(DRAFT); } catch {}
-  E.hidden = true; app.setEditing(false); draft = null;
+  E.hidden = true; app.setEditing(false); app.showSky(null); draft = null;
 }
 async function cancel() {
   if (changed() && !await ask('Discard your changes?', draft.isNew ? `“${draft.name}” won’t be kept.` : `“${draft.name}” will go back to how it was before you opened it.`, 'Discard', 'Keep editing')) return;
@@ -1950,6 +1984,7 @@ setInterval(() => {
   stop(1.4); if (hand) return; pos = 0; at = 0; draw(); camTo = 0; // the song is done: back to the top, ready to play again
 }, 250);
 app.onLoop = () => session?.setPasses();
+app.keepScene = (id, backdrop) => { const t = tracks.find(q => q.id === id); if (t) { t.backdrop = backdrop; save(); } };
 app.keepOwn = (id, sound, drama) => { const t = tracks.find(q => q.id === id); if (t) { t.sound = sound; t.drama = drama; save(); } };
 // Runs every frame: the bar follows the music, and the roll follows the bar.
 let last = 0, lastRead = -1;
@@ -2100,6 +2135,7 @@ const pick = {
     tracks.push(t); save(); if (!saving) { tracks.pop(); ask('Couldn’t save', 'This browser isn’t letting the app store anything.', 'OK'); return; }
     app.setPiece(toPiece(t)); app.reveal(t.id);
   },
+  scene: id => app.openBackdrops(dots, PIECES.find(p => p.id === id)),
   rename: async id => {
     const name = await ask('Rename track', '', 'Rename', 'Cancel', nameOf(id)), t = tracks.find(q => q.id === id); if (!name || !t || name === t.name) return;
     const was = t.name; t.name = name; save(); if (!saving) { t.name = was; ask('Couldn’t save', 'This browser isn’t letting the app store anything.', 'OK'); return; }

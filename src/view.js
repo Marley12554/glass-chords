@@ -40,6 +40,11 @@ function wake() {
 let picks = {}; try { picks = JSON.parse(store.get('sounds')) || {}; } catch {}
 PIECES.forEach(p => { const pick = picks[p.id]; if (pick && INSTRUMENTS[pick[0]]) { p.sound = pick[0]; p.drama = pick[1]; arrange(p); } });
 
+// And their own backdrops. A backdrop is a sky's id, 'gradient:' and a palette's id, or nothing, for the one chosen at the top of the app.
+let scenes = {}; try { scenes = JSON.parse(store.get('backdrops')) || {}; } catch {}
+const knownScene = b => { const [sky, colors] = (b || '').split(':'); return !!SKIES.find(s => s.id === sky) && (sky !== 'gradient' || !!PALETTES.find(p => p.id === colors)); };
+PIECES.forEach(p => { if (p.id in scenes) p.backdrop = knownScene(scenes[p.id]) ? scenes[p.id] : null; });
+
 let recent = PIECES[0], pending = null; // recent: what the player's buttons act on. pending: waiting for its sound to load
 const showDeck = () => { const on = !!(live || pending); $('#deckplay').setAttribute('aria-pressed', on); $('#deckplay').setAttribute('aria-label', (on ? 'Stop ' : 'Play ') + recent.mood); $('#sound span').textContent = instrumentOf(recent).name; $('#sound').classList.toggle('wait', !!pending); };
 function play(piece) {
@@ -47,7 +52,7 @@ function play(piece) {
   const again = (live?.piece || pending) === piece;
   halt(again ? 1.4 : 1.0);
   if (again) return;
-  recent = pending = piece; $('#play-' + piece.id).setAttribute('aria-pressed', 'true'); showDeck();
+  recent = pending = piece; $('#play-' + piece.id).setAttribute('aria-pressed', 'true'); showDeck(); showSky(piece);
   whenReady(piece, () => { if (pending === piece) { pending = null; begin(piece); } });
 }
 function whenReady(piece, go) { if (engine.prepared(piece)) go(); else engine.prepare(piece).then(go, () => { tell(instrumentOf(piece).name + ' didn’t load. Playing the organ.'); go(); }); }
@@ -58,14 +63,14 @@ function begin(piece) {
   live = { piece, session, now: -0.12, alpha: 1, level: 1, playing: true };
   visuals.push(live); clock = engine.ctx.currentTime; lastChord = -1;
   $('#title').textContent = piece.mood; $('#how').textContent = piece.about; showDeck();
-  if (piece.ownSky) setSky(piece.sky); else setSky(skyChoice);
+  showSky(piece);
 }
 function halt(fade) {
-  if (pending) { $('#play-' + pending.id)?.setAttribute('aria-pressed', 'false'); pending = null; showDeck(); }
+  if (pending) { $('#play-' + pending.id)?.setAttribute('aria-pressed', 'false'); pending = null; showDeck(); showSky(null); }
   if (!live) return;
   live.session.stop(fade); live.playing = false;
   $('#play-' + live.piece.id)?.setAttribute('aria-pressed', 'false');
-  live = null; setSky(skyChoice); showDeck();
+  live = null; showSky(null); showDeck();
   $('#title').textContent = 'Glass chords'; $('#how').textContent = HINT; $('#chord').textContent = '';
 }
 // A new sound takes over mid-song, from the same spot.
@@ -102,6 +107,24 @@ $('#drama').addEventListener('input', fillDrama); $('#drama').addEventListener('
 document.addEventListener('pointerdown', e => { if (!sounds.hidden && !sounds.contains(e.target) && !picking.anchor.contains(e.target)) closeSounds(); });
 sounds.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape') closeSounds(true); }); addEventListener('resize', () => closeSounds());
 $('#sound').addEventListener('click', () => { const p = recent; openSounds($('#sound'), p.mood, p.sound || 'organ', p.drama || 0, (sound, drama) => setSound(p, sound, drama)); });
+// ---------- A backdrop for each track ----------
+const backdrops = $('#backdrops'); let dressing = null, keepScene = null;
+$('#scenes').innerHTML = [['', 'Same as app', ''], ...SKIES.filter(s => s.id !== 'gradient').map(s => [s.id, s.name, s.dot]), ...PALETTES.map(p => ['gradient:' + p.id, p.name, p.multi ? 'linear-gradient(110deg,#ff5f7a,#ffb54a,#3fe0a0,#4fb8ff,#8a6bff)' : `linear-gradient(110deg,${p.c.join()})`])]
+  .map(([id, name, look]) => `<button type="button" data-scene="${id}" aria-pressed="false"><i${look ? ` style="background-image:${look}"` : ' class="none"'}></i>${name}</button>`).join('');
+const markScene = () => backdrops.querySelectorAll('[data-scene]').forEach(b => b.setAttribute('aria-pressed', b.dataset.scene === (dressing.piece.backdrop || '')));
+function openBackdrops(anchor, piece) {
+  dressing = { anchor, piece }; $('#backdroptitle').textContent = 'Backdrop for ' + piece.mood; markScene(); backdrops.hidden = false; showSky(piece);
+  const r = anchor.getBoundingClientRect(), h = backdrops.offsetHeight, w = backdrops.offsetWidth, under = r.bottom + 8 + h < innerHeight - 10;
+  backdrops.style.left = clamp(r.right - w, 12, innerWidth - w - 12) + 'px'; backdrops.style.top = clamp(under ? r.bottom + 8 : r.top - h - 8, 12, Math.max(12, innerHeight - h - 12)) + 'px';
+}
+function closeBackdrops(focus) { if (backdrops.hidden) return; backdrops.hidden = true; if (!editing) showSky(live?.piece || pending); if (focus) dressing.anchor.focus(); }
+$('#scenes').addEventListener('click', e => {
+  const b = e.target.closest('[data-scene]'); if (!b) return; const p = dressing.piece; p.backdrop = b.dataset.scene || null;
+  if (p.own) keepScene?.(p.id, p.backdrop); else { scenes[p.id] = p.backdrop; store.set('backdrops', JSON.stringify(scenes)); }
+  markScene(); showSky(p);
+});
+document.addEventListener('pointerdown', e => { if (!backdrops.contains(e.target)) closeBackdrops(); });
+backdrops.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape') closeBackdrops(true); }); addEventListener('resize', () => closeBackdrops());
 // Once the app has settled, quietly fetch the recordings your tracks use, so they work offline. Any other sound is kept once you've tried it.
 if (navigator.serviceWorker && location.protocol === 'https:') setTimeout(async () => { for (const id of new Set([...PIECES.map(p => p.sound), 'drum'])) try { if (ZONES[id]) await fetch(ZONES[id].file); } catch { break; } }, 6000);
 setInterval(() => { if (!live) return; if (live.session.over) halt(1.4); else live.session.scheduleTo(engine.ctx.currentTime + 3); }, 250);
@@ -154,12 +177,18 @@ function setSky(id) {
   oldSky = sky; sky = next; skyMix = oldSky ? 0 : 1;
 }
 // The colour picker behind the rainbow dot.
-let palette = PALETTES.find(p => p.id === store.get('palette')) || PALETTES[0];
+let palette = PALETTES.find(p => p.id === store.get('palette')) || PALETTES[0], shown = palette; // shown: the colors on screen, which may be a track's own
+// Puts up a track's own backdrop, or the app's if it has none.
+function showSky(piece) {
+  const [id, colors] = (piece?.backdrop || skyChoice).split(':');
+  if (id === 'gradient') shown = PALETTES.find(p => p.id === colors) || palette;
+  setSky(id);
+}
 const linear = p => p.c.flatMap(rgb).map(x => x * 1.05), inks = Float32Array.from(linear(palette)); let rainbow = palette.multi ? 1 : 0;
 const picker = $('#palette');
 picker.innerHTML = PALETTES.map(p => `<button type="button" id="palette-${p.id}" aria-pressed="false"><i style="background-image:${p.multi ? 'linear-gradient(110deg,#ff5f7a,#ffb54a,#f6e55f,#3fe0a0,#4fb8ff,#8a6bff,#ff5fc8,#ff5f7a)' : `linear-gradient(110deg,${[...p.c, p.c[0]].join()})`}"></i>${p.name}</button>`).join('');
 function choosePalette(p) {
-  palette = p; store.set('palette', p.id); chooseSky('gradient');
+  palette = shown = p; store.set('palette', p.id); chooseSky('gradient');
   PALETTES.forEach(q => $('#palette-' + q.id).setAttribute('aria-pressed', q === p));
 }
 PALETTES.forEach(p => $('#palette-' + p.id).addEventListener('click', () => choosePalette(p)));
@@ -171,7 +200,7 @@ function chooseSky(id) {
   skyChoice = id; store.set('sky', id);
   $('#sky-' + id).checked = true;
   $('#skyName').textContent = id === 'gradient' ? palette.name : SKIES.find(s => s.id === id).name;
-  setSky(id);
+  showSky(null);
 }
 $('#skies').addEventListener('change', e => { chooseSky(e.target.value); if (e.target.value !== 'gradient') showPicker(false); });
 const saved = store.get('sky');
@@ -193,7 +222,7 @@ function follow() {
   const to = clamp(page.scrollTop, 0, Math.max(0, page.scrollHeight - page.clientHeight));
   if (to !== scrolled) { scrolled = to; list.style.transform = `translate3d(0,${-to}px,0)`; }
 }
-page.addEventListener('scroll', follow, { passive: true }); page.addEventListener('scroll', () => closeSounds(), { passive: true });
+page.addEventListener('scroll', follow, { passive: true }); page.addEventListener('scroll', () => { closeSounds(); closeBackdrops(); }, { passive: true });
 let W = 1, H = 1, clipTop = -999, miniDirty = true; // clipTop: where glass fades out under a phone's clock
 const stage = panes.find(p => p.stage);
 // iOS can move things after launch (the status bar area, the screen height) without a resize event,
@@ -239,7 +268,7 @@ panes.forEach(wire);
 
 // ---------- What the editor needs from here ----------
 globalThis.GlassApp = {
-  engine: wake, halt, tell, openSounds, closeSounds, whenReady, set keepOwn(fn) { keepOwn = fn; }, set onLoop(fn) { onLoop = fn; },
+  engine: wake, halt, tell, openSounds, closeSounds, openBackdrops, showSky, get scene() { return sky.id === 'gradient' ? 'gradient:' + shown.id : sky.id; }, whenReady, set keepScene(fn) { keepScene = fn; }, set keepOwn(fn) { keepOwn = fn; }, set onLoop(fn) { onLoop = fn; },
   setEditing(on, glass = []) { editing = on; desk = glass.map(el => Object.assign(paneFor(el), { calm: +el.dataset.pane, sx: 1, sy: 1 })); page.style.visibility = on ? 'hidden' : ''; if (!on) { miniDirty = true; layout(); } },
   // Adds a track, or changes one that is already here without moving its tile.
   setPiece(piece) {
@@ -523,7 +552,7 @@ function step(dt) {
     v.end ??= v.now; v.now += dt; v.alpha -= dt * 0.55; if (v.alpha <= 0) visuals.splice(i, 1);
   }
   speed = mix(speed, live ? 1 : 0.45, 1 - Math.exp(-dt * 0.9)); travel += dt * (speed + energy * 0.5) * move;
-  { const k = 1 - Math.exp(-dt * 2.6), to = linear(palette); inks.forEach((x, i) => inks[i] = mix(x, to[i], k)); rainbow = mix(rainbow, palette.multi ? 1 : 0, k); }
+  { const k = 1 - Math.exp(-dt * 2.6), to = linear(shown); inks.forEach((x, i) => inks[i] = mix(x, to[i], k)); rainbow = mix(rainbow, shown.multi ? 1 : 0, k); }
   if (skyMix < 1) { skyMix = Math.min(1, skyMix + dt / 1.6); if (skyMix === 1) oldSky = null; }
   panes.forEach(p => {
     const goal = p.down ? 0.955 : p.over && p.piece ? 1.035 : 1, k = calm.matches ? 60 : 1;
