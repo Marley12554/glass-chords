@@ -126,7 +126,7 @@ $('#scenes').addEventListener('click', e => {
 document.addEventListener('pointerdown', e => { if (!backdrops.contains(e.target)) closeBackdrops(); });
 backdrops.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape') closeBackdrops(true); }); addEventListener('resize', () => closeBackdrops());
 // Once the app has settled, quietly fetch the recordings your tracks use, so they work offline. Any other sound is kept once you've tried it.
-if (navigator.serviceWorker && location.protocol === 'https:') setTimeout(async () => { for (const id of new Set([...PIECES.map(p => p.sound), 'drum'])) try { if (ZONES[id]) await fetch(ZONES[id].file); } catch { break; } }, 6000);
+if (navigator.serviceWorker && location.protocol === 'https:') setTimeout(async () => { for (const id of new Set(PIECES.map(p => p.sound))) try { if (ZONES[id]) await fetch(ZONES[id].file); } catch { break; } }, 6000);
 setInterval(() => { if (!live) return; if (live.session.over) halt(1.4); else live.session.scheduleTo(engine.ctx.currentTime + 3); }, 250);
 // Looping is one setting for the whole app, with a button on the main page and one in the editor.
 let onLoop = null;
