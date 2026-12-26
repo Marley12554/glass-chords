@@ -21,7 +21,7 @@ const fromPiece = p => ({ id: p.id, name: p.mood, bpm: 60 / p.beat, ...(p.replay
 const trackOf = id => copy(tracks.find(t => t.id === id) || fromPiece(PIECES.find(p => p.id === id)));
 const valid = t => t && t.id && Array.isArray(t.steps) && t.steps.length && t.steps.every(s => s.d > 0 && Array.isArray(s.n) && s.n.length === 4);
 // What a track sounds like and is called, for telling whether anything really changed.
-const mark = t => JSON.stringify([t.name, +t.bpm.toFixed(3), !!t.replay, t.sound || 'organ', t.drama || 0, t.steps.map(s => [+s.d.toFixed(3), s.n, s.again?.some(Boolean) ? s.again : 0])]);
+const mark = t => JSON.stringify([t.name, +t.bpm.toFixed(3), !!t.replay, t.backdrop || null, t.sound || 'organ', t.drama || 0, t.steps.map(s => [+s.d.toFixed(3), s.n, s.again?.some(Boolean) ? s.again : 0])]);
 tracks = tracks.filter(valid); tracks.forEach(t => { if (t.sky === 'desert' && t.backdrop === undefined) t.backdrop = 'desert'; delete t.sky; });
 // For a short while prebuilt tracks could be edited in place. Any such version is kept, as a track of your own.
 if (tracks.some(t => BUILTIN.has(t.id))) { tracks.forEach(t => { if (BUILTIN.has(t.id)) { t.id = newId(); t.name = ('My ' + t.name).slice(0, 24); } }); save(); }
@@ -41,7 +41,7 @@ const changed = () => mark(draft) !== base;
 function open(track, was = mark(track), isNew = false) {
   app.halt(0.5); draft = track; base = was;
   undo = []; at = 0; who = 3; pos = cam = fling = 0; camTo = null; span = null; draft.isNew = isNew;
-  E.hidden = false; app.setEditing(true, [...E.querySelectorAll('[data-pane]')]); app.showSky(draft);
+  E.hidden = false; app.setEditing(true, [...E.querySelectorAll('[data-pane]')]); dress(true);
   $('#trackname').value = draft.name; showSpeed(); draw(); status(); svg.focus({ preventScroll: true });
   cancelAnimationFrame(raf); last = 0; raf = requestAnimationFrame(tick);
 }
@@ -65,6 +65,18 @@ async function store() {
   }
   close();
 }
+// The row of backdrops at the top. It belongs to the track like everything else here: undo, Cancel and Save all cover it.
+const row = $('#scenery');
+row.innerHTML = app.SCENES.map(([id, name, look]) => `<button type="button" data-scene="${id}" aria-label="${name}" title="${name}" aria-pressed="false"><i${look ? ` style="background-image:${look}"` : ' class="none"'}></i></button>`).join('');
+function dress(reveal) {
+  app.showSky(draft); let on = null; row.querySelectorAll('button').forEach(b => { const is = b.dataset.scene === (draft.backdrop || ''); b.setAttribute('aria-pressed', is); if (is) on = b; });
+  if (reveal && on) row.scrollLeft = on.offsetLeft - row.clientWidth / 2 + on.offsetWidth / 2;
+}
+row.addEventListener('click', e => {
+  const b = e.target.closest('[data-scene]'); if (!b || b.dataset.scene === (draft.backdrop || '')) return;
+  undo.push(copy(draft)); draft.backdrop = b.dataset.scene || null; dress(); status(); labels(); // nothing you can hear changed, so the music plays on
+  if (!draft.backdrop) app.tell('Same backdrop as the app');
+});
 function status() {
   const now = changed(); $('#saved').textContent = now ? 'Not saved yet' : draft.isNew ? 'New track' : 'No changes';
   try { if (now) localStorage.setItem(DRAFT, JSON.stringify({ draft, base })); else localStorage.removeItem(DRAFT); } catch {}
@@ -87,7 +99,7 @@ function back() { if (!undo.length) return; const was = at, seen = X[at] - cam; 
 function settle(seen, was) {
   at = clamp(at, 0, draft.steps.length - 1); status(); draw();
   if (!session) cam = clamp(X[Math.min(was, draft.steps.length - 1)] - seen, 0, camMax()); // nothing jumps; if a new chord got picked, the roll then glides over to it
-  pos = Math.min(pos, beats()); show(at); if (session) start(pos);
+  dress(); pos = Math.min(pos, beats()); show(at); if (session) start(pos);
 }
 const showSpeed = () => { $('#speed').value = draft.bpm; $('#bpm').textContent = Math.round(draft.bpm); };
 
@@ -362,7 +374,7 @@ document.addEventListener('click', e => {
   const b = e.target.closest('.dots'); if (!b) return;
   if (!menu.hidden && dots === b) return shut();
   shut(); dots = b; const id = b.dataset.id, mine = !BUILTIN.has(id);
-  $('#change').hidden = $('#rename').hidden = $('#scrap').hidden = !mine;
+  $('#change').hidden = $('#rename').hidden = $('#scrap').hidden = !mine; $('#scene').hidden = mine; // your own tracks pick theirs in the editor; prebuilt ones can't open it
   menu.hidden = false; b.setAttribute('aria-expanded', 'true');
   const r = b.getBoundingClientRect(), h = menu.offsetHeight, under = r.bottom + 6 + h < innerHeight - 12;
   menu.style.left = clamp(r.right - menu.offsetWidth, 12, innerWidth - menu.offsetWidth - 12) + 'px'; menu.style.top = (under ? r.bottom + 6 : Math.max(12, r.top - h - 6)) + 'px';

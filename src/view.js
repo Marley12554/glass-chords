@@ -109,8 +109,8 @@ sounds.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Es
 $('#sound').addEventListener('click', () => { const p = recent; openSounds($('#sound'), p.mood, p.sound || 'organ', p.drama || 0, (sound, drama) => setSound(p, sound, drama)); });
 // ---------- A backdrop for each track ----------
 const backdrops = $('#backdrops'); let dressing = null, keepScene = null;
-$('#scenes').innerHTML = [['', 'Same as app', ''], ...SKIES.filter(s => s.id !== 'gradient').map(s => [s.id, s.name, s.dot]), ...PALETTES.map(p => ['gradient:' + p.id, p.name, p.multi ? 'linear-gradient(110deg,#ff5f7a,#ffb54a,#3fe0a0,#4fb8ff,#8a6bff)' : `linear-gradient(110deg,${p.c.join()})`])]
-  .map(([id, name, look]) => `<button type="button" data-scene="${id}" aria-pressed="false"><i${look ? ` style="background-image:${look}"` : ' class="none"'}></i>${name}</button>`).join('');
+const SCENES = [['', 'Same as app', ''], ...SKIES.filter(s => s.id !== 'gradient').map(s => [s.id, s.name, s.dot]), ...PALETTES.map(p => ['gradient:' + p.id, p.name, p.multi ? 'linear-gradient(110deg,#ff5f7a,#ffb54a,#3fe0a0,#4fb8ff,#8a6bff)' : `linear-gradient(110deg,${p.c.join()})`])];
+$('#scenes').innerHTML = SCENES.map(([id, name, look]) => `<button type="button" data-scene="${id}" aria-pressed="false"><i${look ? ` style="background-image:${look}"` : ' class="none"'}></i>${name}</button>`).join('');
 const markScene = () => backdrops.querySelectorAll('[data-scene]').forEach(b => b.setAttribute('aria-pressed', b.dataset.scene === (dressing.piece.backdrop || '')));
 function openBackdrops(anchor, piece) {
   dressing = { anchor, piece }; $('#backdroptitle').textContent = 'Backdrop for ' + piece.mood; markScene(); backdrops.hidden = false; showSky(piece);
@@ -268,7 +268,7 @@ panes.forEach(wire);
 
 // ---------- What the editor needs from here ----------
 globalThis.GlassApp = {
-  engine: wake, halt, tell, openSounds, closeSounds, openBackdrops, showSky, get scene() { return sky.id === 'gradient' ? 'gradient:' + shown.id : sky.id; }, whenReady, set keepScene(fn) { keepScene = fn; }, set keepOwn(fn) { keepOwn = fn; }, set onLoop(fn) { onLoop = fn; },
+  engine: wake, halt, tell, openSounds, closeSounds, openBackdrops, SCENES, showSky, get scene() { return sky.id === 'gradient' ? 'gradient:' + shown.id : sky.id; }, whenReady, set keepScene(fn) { keepScene = fn; }, set keepOwn(fn) { keepOwn = fn; }, set onLoop(fn) { onLoop = fn; },
   setEditing(on, glass = []) { editing = on; desk = glass.map(el => Object.assign(paneFor(el), { calm: +el.dataset.pane, sx: 1, sy: 1 })); page.style.visibility = on ? 'hidden' : ''; if (!on) { miniDirty = true; layout(); } },
   // Adds a track, or changes one that is already here without moving its tile.
   setPiece(piece) {

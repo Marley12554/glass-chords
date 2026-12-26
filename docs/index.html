@@ -116,6 +116,10 @@ button#update{cursor:pointer}button#update:focus-visible{outline:2.5px solid #ff
 #ask input{display:block;width:calc(100% - 8px);height:50px;margin:16px 4px 20px;padding:0 16px;border:0;border-radius:18px;font-size:17px;background:rgba(255,255,255,.14);box-shadow:inset 0 0 0 1px rgba(255,255,255,.3);-webkit-user-select:text;user-select:text}#ask input[hidden]{display:none}
 #editor #pencil{flex:none;width:36px;height:44px;margin-left:-6px;display:grid;place-items:center}#pencil svg{width:19px;opacity:.85}
 #trackname{min-width:0;flex:1;height:44px;padding:0 10px;border:0;border-radius:22px;background:none;font-weight:600;font-size:18px;text-align:center;text-shadow:inherit;-webkit-user-select:text;user-select:text}#trackname:hover,#trackname:focus{background:rgba(255,255,255,.12)}
+#backdroprow{flex:none;height:50px;border-radius:25px;overflow:hidden}
+#scenery{height:100%;display:flex;align-items:center;padding:0 10px;overflow-x:auto;overscroll-behavior-x:contain;touch-action:pan-x;scrollbar-width:none;-webkit-mask:linear-gradient(90deg,transparent 3px,#000 22px,#000 calc(100% - 30px),transparent calc(100% - 4px));mask:linear-gradient(90deg,transparent 3px,#000 22px,#000 calc(100% - 30px),transparent calc(100% - 4px))}#scenery::-webkit-scrollbar{display:none}
+#editor #scenery button{flex:1 0 46px;height:46px;display:grid;place-items:center;touch-action:pan-x}#scenery i{width:27px;height:27px;border-radius:50%;background-size:cover;box-shadow:inset 0 1px 1.5px rgba(255,255,255,.75),inset 0 -2px 4px rgba(0,0,0,.35),0 1px 4px rgba(0,0,0,.4);transition:transform .25s cubic-bezier(.3,1.7,.5,1),box-shadow .2s}
+#scenery i.none{box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.75);background:linear-gradient(to top right,transparent calc(50% - 1px),rgba(255,255,255,.75) 50%,transparent calc(50% + 1px))}#scenery [aria-pressed=true] i{transform:scale(1.12);box-shadow:inset 0 1px 1.5px rgba(255,255,255,.75),0 0 0 2.5px #fff,0 2px 8px rgba(0,0,0,.4)}
 #readout{display:flex;align-items:center;gap:10px;flex:none;height:72px;overflow:hidden;padding:0 6px}#bigchord{flex:none;font-weight:600;font-size:44px;line-height:1.1;letter-spacing:-.03em;white-space:nowrap}#readout p{margin:0;font-size:15px;line-height:1.3}#rub{color:rgba(255,255,255,.8)}#rub.hard{color:#ffb0a6;font-weight:600}#rub.gentle{color:#ffe0a0}
 #roll{flex:1;min-height:170px;position:relative;overflow:hidden;border-radius:28px;text-shadow:none;-webkit-mask:linear-gradient(90deg,transparent 3px,#000 20px,#000 calc(100% - 20px),transparent calc(100% - 3px));mask:linear-gradient(90deg,transparent 3px,#000 20px,#000 calc(100% - 20px),transparent calc(100% - 3px))}
 #rollart{position:absolute;inset:0;display:block;touch-action:none;cursor:grab;font-family:inherit}#rollart:active{cursor:grabbing}#rollart .dot{cursor:ns-resize}#rollart text{pointer-events:none}
@@ -136,7 +140,7 @@ button#update{cursor:pointer}button#update:focus-visible{outline:2.5px solid #ff
 footer small{white-space:nowrap;font-size:12.5px;line-height:1.2;color:rgba(255,255,255,.75)}
 .plain #editor [data-pane]{background:rgba(10,16,50,.6);box-shadow:inset 0 0 0 1px rgba(255,255,255,.3)}
 @media(max-width:640px){#newtrack{flex:1 1 100%;justify-content:center}#bigchord:not(.mid):not(.long){font-size:36px}#readout p{font-size:14px}}
-@media(max-height:700px){#readout{height:56px}#editor{gap:7px}#transport{height:60px}  .tray{height:54px}}
+@media(max-height:700px){#backdroprow{height:44px}#readout{height:50px}#editor{gap:7px}#transport{height:60px}  .tray{height:54px}}
 @media(max-width:1020px){:root{--top:148px;--stage:clamp(230px,37vh,400px)}.tiles{grid-template-columns:repeat(3,minmax(0,1fr))}.tiles button{height:140px}#now{top:calc(84px + var(--sat));max-width:none;right:var(--side)}#now h1{font-size:30px}}
 @media(max-width:640px){
   :root{--top:170px;--stage:clamp(230px,34vh,360px)}
@@ -151,7 +155,7 @@ footer small{white-space:nowrap;font-size:12.5px;line-height:1.2;color:rgba(255,
 // Keeps an installed copy current. The app opens instantly from its saved copy, then asks the
 // server which build is newest. A newer one is downloaded, checked, saved, and switched to.
 {
-const BUILD = 'a83ec3f8860e', CACHE = 'glass-chords';
+const BUILD = '3fa508cb9560', CACHE = 'glass-chords';
 const session = { get(k) { try { return sessionStorage.getItem(k); } catch { return null; } }, set(k, v) { try { sessionStorage.setItem(k, v); } catch {} }, drop(k) { try { sessionStorage.removeItem(k); } catch {} } };
 const home = new URL('./', location.href).href;
 let pill = null, busy = false, touched = false, waiting = '';
@@ -217,6 +221,7 @@ addEventListener('online', check);
 
 <section id="editor" aria-label="Track editor" hidden>
   <header><button type="button" id="cancel" data-pane="0.35">Cancel</button><input id="trackname" type="text" maxlength="24" aria-label="Track name" autocomplete="off" enterkeyhint="done"><button type="button" id="pencil" aria-label="Rename the track"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 19.5l1-4.5L16 4.5l3.5 3.5L9 18.5z"/></svg></button><button type="button" id="store">Save</button></header>
+  <div id="backdroprow" data-pane="0.45"><div id="scenery" role="group" aria-label="Backdrop"></div></div>
   <div id="readout" role="status"><strong id="bigchord"></strong><div><p id="words"></p><p id="rub"></p></div><button type="button" id="copytext" data-pane="0.35" aria-label="Copy the track as text" title="Copy as text"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1.2"/><path d="M9 12h6M9 16h4"/></svg></button><button type="button" id="undo" data-pane="0.35" aria-label="Undo"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 5 4 9.5 8.5 14M4.5 9.5H14a5.5 5.5 0 0 1 0 11h-3"/></svg></button></div>
   <div id="roll" data-pane="1"><svg id="rollart" tabindex="0" role="application" aria-label="Drag a note up or down, or drag empty space to scroll. Arrow keys move the selected note and chord."></svg></div>
   <div id="transport" data-pane="0.45"><button type="button" id="rewind"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 5v14"/><path d="M19 6.2v11.6L10 12z" fill="currentColor"/></svg><span>Restart</span></button><button type="button" id="playdraft" aria-pressed="false" aria-label="Play from the bar"><svg class="go" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5.2c0-1 1.1-1.6 2-1.1l10.6 6.6c.9.5.9 1.8 0 2.4L9 19.8c-.9.5-2-.1-2-1.1z"/></svg><svg class="stop" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="5.5" y="4.5" width="4.6" height="15" rx="1.6"/><rect x="13.9" y="4.5" width="4.6" height="15" rx="1.6"/></svg></button><button type="button" class="loop" id="looped" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 2.5l3.5 3.5L17 9.5"/><path d="M3.5 11.5V10a4 4 0 0 1 4-4h13"/><path d="M7 21.5L3.5 18 7 14.5"/><path d="M20.5 12.5V14a4 4 0 0 1-4 4h-13"/></svg><span>Loop</span></button><input id="speed" aria-label="Speed, in beats a minute" type="range" min="40" max="180" step="1"><span id="tempo"><output id="bpm" for="speed"></output> bpm</span></div>
@@ -1199,8 +1204,8 @@ sounds.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Es
 $('#sound').addEventListener('click', () => { const p = recent; openSounds($('#sound'), p.mood, p.sound || 'organ', p.drama || 0, (sound, drama) => setSound(p, sound, drama)); });
 // ---------- A backdrop for each track ----------
 const backdrops = $('#backdrops'); let dressing = null, keepScene = null;
-$('#scenes').innerHTML = [['', 'Same as app', ''], ...SKIES.filter(s => s.id !== 'gradient').map(s => [s.id, s.name, s.dot]), ...PALETTES.map(p => ['gradient:' + p.id, p.name, p.multi ? 'linear-gradient(110deg,#ff5f7a,#ffb54a,#3fe0a0,#4fb8ff,#8a6bff)' : `linear-gradient(110deg,${p.c.join()})`])]
-  .map(([id, name, look]) => `<button type="button" data-scene="${id}" aria-pressed="false"><i${look ? ` style="background-image:${look}"` : ' class="none"'}></i>${name}</button>`).join('');
+const SCENES = [['', 'Same as app', ''], ...SKIES.filter(s => s.id !== 'gradient').map(s => [s.id, s.name, s.dot]), ...PALETTES.map(p => ['gradient:' + p.id, p.name, p.multi ? 'linear-gradient(110deg,#ff5f7a,#ffb54a,#3fe0a0,#4fb8ff,#8a6bff)' : `linear-gradient(110deg,${p.c.join()})`])];
+$('#scenes').innerHTML = SCENES.map(([id, name, look]) => `<button type="button" data-scene="${id}" aria-pressed="false"><i${look ? ` style="background-image:${look}"` : ' class="none"'}></i>${name}</button>`).join('');
 const markScene = () => backdrops.querySelectorAll('[data-scene]').forEach(b => b.setAttribute('aria-pressed', b.dataset.scene === (dressing.piece.backdrop || '')));
 function openBackdrops(anchor, piece) {
   dressing = { anchor, piece }; $('#backdroptitle').textContent = 'Backdrop for ' + piece.mood; markScene(); backdrops.hidden = false; showSky(piece);
@@ -1358,7 +1363,7 @@ panes.forEach(wire);
 
 // ---------- What the editor needs from here ----------
 globalThis.GlassApp = {
-  engine: wake, halt, tell, openSounds, closeSounds, openBackdrops, showSky, get scene() { return sky.id === 'gradient' ? 'gradient:' + shown.id : sky.id; }, whenReady, set keepScene(fn) { keepScene = fn; }, set keepOwn(fn) { keepOwn = fn; }, set onLoop(fn) { onLoop = fn; },
+  engine: wake, halt, tell, openSounds, closeSounds, openBackdrops, SCENES, showSky, get scene() { return sky.id === 'gradient' ? 'gradient:' + shown.id : sky.id; }, whenReady, set keepScene(fn) { keepScene = fn; }, set keepOwn(fn) { keepOwn = fn; }, set onLoop(fn) { onLoop = fn; },
   setEditing(on, glass = []) { editing = on; desk = glass.map(el => Object.assign(paneFor(el), { calm: +el.dataset.pane, sx: 1, sy: 1 })); page.style.visibility = on ? 'hidden' : ''; if (!on) { miniDirty = true; layout(); } },
   // Adds a track, or changes one that is already here without moving its tile.
   setPiece(piece) {
@@ -1773,7 +1778,7 @@ const fromPiece = p => ({ id: p.id, name: p.mood, bpm: 60 / p.beat, ...(p.replay
 const trackOf = id => copy(tracks.find(t => t.id === id) || fromPiece(PIECES.find(p => p.id === id)));
 const valid = t => t && t.id && Array.isArray(t.steps) && t.steps.length && t.steps.every(s => s.d > 0 && Array.isArray(s.n) && s.n.length === 4);
 // What a track sounds like and is called, for telling whether anything really changed.
-const mark = t => JSON.stringify([t.name, +t.bpm.toFixed(3), !!t.replay, t.sound || 'organ', t.drama || 0, t.steps.map(s => [+s.d.toFixed(3), s.n, s.again?.some(Boolean) ? s.again : 0])]);
+const mark = t => JSON.stringify([t.name, +t.bpm.toFixed(3), !!t.replay, t.backdrop || null, t.sound || 'organ', t.drama || 0, t.steps.map(s => [+s.d.toFixed(3), s.n, s.again?.some(Boolean) ? s.again : 0])]);
 tracks = tracks.filter(valid); tracks.forEach(t => { if (t.sky === 'desert' && t.backdrop === undefined) t.backdrop = 'desert'; delete t.sky; });
 // For a short while prebuilt tracks could be edited in place. Any such version is kept, as a track of your own.
 if (tracks.some(t => BUILTIN.has(t.id))) { tracks.forEach(t => { if (BUILTIN.has(t.id)) { t.id = newId(); t.name = ('My ' + t.name).slice(0, 24); } }); save(); }
@@ -1793,7 +1798,7 @@ const changed = () => mark(draft) !== base;
 function open(track, was = mark(track), isNew = false) {
   app.halt(0.5); draft = track; base = was;
   undo = []; at = 0; who = 3; pos = cam = fling = 0; camTo = null; span = null; draft.isNew = isNew;
-  E.hidden = false; app.setEditing(true, [...E.querySelectorAll('[data-pane]')]); app.showSky(draft);
+  E.hidden = false; app.setEditing(true, [...E.querySelectorAll('[data-pane]')]); dress(true);
   $('#trackname').value = draft.name; showSpeed(); draw(); status(); svg.focus({ preventScroll: true });
   cancelAnimationFrame(raf); last = 0; raf = requestAnimationFrame(tick);
 }
@@ -1817,6 +1822,18 @@ async function store() {
   }
   close();
 }
+// The row of backdrops at the top. It belongs to the track like everything else here: undo, Cancel and Save all cover it.
+const row = $('#scenery');
+row.innerHTML = app.SCENES.map(([id, name, look]) => `<button type="button" data-scene="${id}" aria-label="${name}" title="${name}" aria-pressed="false"><i${look ? ` style="background-image:${look}"` : ' class="none"'}></i></button>`).join('');
+function dress(reveal) {
+  app.showSky(draft); let on = null; row.querySelectorAll('button').forEach(b => { const is = b.dataset.scene === (draft.backdrop || ''); b.setAttribute('aria-pressed', is); if (is) on = b; });
+  if (reveal && on) row.scrollLeft = on.offsetLeft - row.clientWidth / 2 + on.offsetWidth / 2;
+}
+row.addEventListener('click', e => {
+  const b = e.target.closest('[data-scene]'); if (!b || b.dataset.scene === (draft.backdrop || '')) return;
+  undo.push(copy(draft)); draft.backdrop = b.dataset.scene || null; dress(); status(); labels(); // nothing you can hear changed, so the music plays on
+  if (!draft.backdrop) app.tell('Same backdrop as the app');
+});
 function status() {
   const now = changed(); $('#saved').textContent = now ? 'Not saved yet' : draft.isNew ? 'New track' : 'No changes';
   try { if (now) localStorage.setItem(DRAFT, JSON.stringify({ draft, base })); else localStorage.removeItem(DRAFT); } catch {}
@@ -1839,7 +1856,7 @@ function back() { if (!undo.length) return; const was = at, seen = X[at] - cam; 
 function settle(seen, was) {
   at = clamp(at, 0, draft.steps.length - 1); status(); draw();
   if (!session) cam = clamp(X[Math.min(was, draft.steps.length - 1)] - seen, 0, camMax()); // nothing jumps; if a new chord got picked, the roll then glides over to it
-  pos = Math.min(pos, beats()); show(at); if (session) start(pos);
+  dress(); pos = Math.min(pos, beats()); show(at); if (session) start(pos);
 }
 const showSpeed = () => { $('#speed').value = draft.bpm; $('#bpm').textContent = Math.round(draft.bpm); };
 
@@ -2114,7 +2131,7 @@ document.addEventListener('click', e => {
   const b = e.target.closest('.dots'); if (!b) return;
   if (!menu.hidden && dots === b) return shut();
   shut(); dots = b; const id = b.dataset.id, mine = !BUILTIN.has(id);
-  $('#change').hidden = $('#rename').hidden = $('#scrap').hidden = !mine;
+  $('#change').hidden = $('#rename').hidden = $('#scrap').hidden = !mine; $('#scene').hidden = mine; // your own tracks pick theirs in the editor; prebuilt ones can't open it
   menu.hidden = false; b.setAttribute('aria-expanded', 'true');
   const r = b.getBoundingClientRect(), h = menu.offsetHeight, under = r.bottom + 6 + h < innerHeight - 12;
   menu.style.left = clamp(r.right - menu.offsetWidth, 12, innerWidth - menu.offsetWidth - 12) + 'px'; menu.style.top = (under ? r.bottom + 6 : Math.max(12, r.top - h - 6)) + 'px';
