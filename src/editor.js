@@ -101,7 +101,9 @@ function settle(seen, was) {
   if (!session) cam = clamp(X[Math.min(was, draft.steps.length - 1)] - seen, 0, camMax()); // nothing jumps; if a new chord got picked, the roll then glides over to it
   dress(); pos = Math.min(pos, beats()); show(at); if (session) start(pos);
 }
-const showSpeed = () => { $('#speed').value = draft.bpm; $('#bpm').textContent = Math.round(draft.bpm); };
+// The slider runs from 40 to 600 with equal steps feeling equally faster. Typing the number goes down to 20.
+const SLOW = 40, FAST = 600, slideTo = bpm => 1000 * Math.log(bpm / SLOW) / Math.log(FAST / SLOW), slidBpm = () => { const b = SLOW * (FAST / SLOW) ** ($('#speed').value / 1000); return b < 200 ? Math.round(b) : Math.round(b / 5) * 5; };
+const showSpeed = () => { $('#speed').value = slideTo(draft.bpm); $('#bpm').value = Math.round(draft.bpm); };
 
 // ---------- Drawing ----------
 const RULER = 34, FOOT = 20;
@@ -243,7 +245,7 @@ setInterval(() => {
   if (!session) return; if (!session.over) return session.scheduleTo(app.engine().ctx.currentTime + 3);
   stop(1.4); if (hand) return; pos = 0; at = 0; draw(); camTo = 0; // the song is done: back to the top, ready to play again
 }, 250);
-app.onLoop = () => session?.setPasses();
+app.onLoop = turned => { if (!session) return; if (turned) { session = app.engine().carryOn(session); } else session.setPasses(); };
 app.keepScene = (id, backdrop) => { const t = tracks.find(q => q.id === id); if (t) { t.backdrop = backdrop; save(); } };
 app.keepOwn = (id, sound, drama) => { const t = tracks.find(q => q.id === id); if (t) { t.sound = sound; t.drama = drama; save(); } };
 // Runs every frame: the bar follows the music, and the roll follows the bar.
@@ -348,8 +350,11 @@ E.addEventListener('pointerdown', e => { const b = e.target.closest('button'); d
 Object.keys(act).forEach(id => $('#' + id).addEventListener('click', act[id]));
 $('#pencil').addEventListener('click', () => { $('#trackname').focus(); $('#trackname').select(); });
 $('#trackname').addEventListener('change', e => { const name = e.target.value.trim() || 'My track'; e.target.value = name; if (name !== draft.name) change(() => draft.name = name); });
-$('#speed').addEventListener('input', e => $('#bpm').textContent = e.target.value);
-$('#speed').addEventListener('change', e => { change(() => draft.bpm = +e.target.value); showSpeed(); });
+$('#speed').addEventListener('input', () => $('#bpm').value = slidBpm());
+const setSpeed = bpm => { if (bpm && bpm !== Math.round(draft.bpm)) change(() => draft.bpm = bpm); showSpeed(); };
+$('#speed').addEventListener('change', () => setSpeed(slidBpm()));
+$('#bpm').addEventListener('focus', e => e.target.select());
+$('#bpm').addEventListener('change', e => { const typed = parseInt(e.target.value, 10); setSpeed(typed ? clamp(typed, 20, FAST) : 0); });
 E.addEventListener('keydown', e => {
   e.stopPropagation(); if (e.target.tagName === 'INPUT') { if (e.key === 'Enter') e.target.blur(); return; }
   const k = e.key, on = document.activeElement === svg || !document.activeElement || document.activeElement === document.body;

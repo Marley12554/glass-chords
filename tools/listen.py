@@ -1,10 +1,11 @@
 """Renders pieces offline on every instrument and measures them. Needs: python3 -m http.server 8123 in dist/."""
 import sys, json, numpy as np, base64, wave
 from playwright.sync_api import sync_playwright
-JS = """async ({ id, sound, drama, secs, own, loop, solo }) => {
+JS = """async ({ id, sound, drama, secs, own, loop, flow, solo }) => {
+  seamless = !!flow; loop = loop || flow;
   const c = new OfflineAudioContext(2, 44100 * secs, 44100), e = new Engine(c), src = own ? { ...PIECES[0], score: undefined, id: 'x', ...own } : { ...PIECES.find(p => p.id === id) };
   const p = own ? prepare(src) : src; if (sound) p.sound = sound; if (drama !== undefined) p.drama = drama; arrange(p); await e.prepare(p);
-  if (solo) e.wet.disconnect(); looping = !!loop; const s = e.play(p, 0); s.scheduleTo(secs * 3); looping = false;
+  if (solo) e.wet.disconnect(); looping = !!loop; const s = e.play(p, 0); s.scheduleTo(secs * 3); looping = false; seamless = false;
   const d = await c.startRendering(), a = new Int16Array(d.length * 2), l = d.getChannelData(0), r = d.getChannelData(1); for (let i = 0; i < d.length; i++) { a[i * 2] = Math.max(-1, Math.min(1, l[i])) * 32767; a[i * 2 + 1] = Math.max(-1, Math.min(1, r[i])) * 32767; }
   let t = ''; const b = new Uint8Array(a.buffer); for (let i = 0; i < b.length; i += 32768) t += String.fromCharCode(...b.subarray(i, i + 32768)); return btoa(t); }"""
 class Ear:

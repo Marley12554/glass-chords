@@ -130,13 +130,26 @@ if (navigator.serviceWorker && location.protocol === 'https:') setTimeout(async 
 setInterval(() => { if (!live) return; if (live.session.over) halt(1.4); else live.session.scheduleTo(engine.ctx.currentTime + 3); }, 250);
 // Looping is one setting for the whole app, with a button on the main page and one in the editor.
 let onLoop = null;
-function setLoop(on) {
-  looping = on; store.set('loop', on ? 1 : '');
-  live?.session.setPasses(); onLoop?.();
-  document.querySelectorAll('.loop').forEach(b => { b.setAttribute('aria-pressed', on); b.title = on ? 'Loop is on' : 'Loop is off'; });
+function setLoop(mode) { // 0: off. 1: play to the end, then start over. 2: seamless
+  const turned = seamless !== (mode === 2); looping = mode > 0; seamless = mode === 2; store.set('loop', mode || '');
+  if (turned) { if (live) live.session = engine.carryOn(live.session); PIECES.forEach(p => { if (p !== live?.piece) arrange(p); }); miniDirty = true; } else live?.session.setPasses();
+  onLoop?.(turned);
+  document.querySelectorAll('.loop').forEach(b => { b.dataset.mode = mode; b.setAttribute('aria-label', 'Loop: ' + ['off', 'normal', 'seamless'][mode]); });
+  loopMenu.querySelectorAll('button').forEach(b => b.setAttribute('aria-checked', +b.dataset.loop === mode));
 }
-document.querySelectorAll('.loop').forEach(b => b.addEventListener('click', () => { setLoop(!looping); miniDirty = true; }));
-setLoop(!!store.get('loop')); showDeck();
+const loopMenu = $('#loopmenu'); let loopAt = null;
+function closeLoop(focus) { if (loopMenu.hidden) return; loopMenu.hidden = true; loopAt.setAttribute('aria-expanded', 'false'); if (focus) loopAt.focus(); }
+document.querySelectorAll('.loop').forEach(b => b.addEventListener('click', () => {
+  if (!loopMenu.hidden) return closeLoop();
+  loopAt = b; loopMenu.hidden = false; b.setAttribute('aria-expanded', 'true');
+  const r = b.getBoundingClientRect(), h = loopMenu.offsetHeight, w = loopMenu.offsetWidth, under = r.bottom + 10 + h < innerHeight - 10;
+  loopMenu.style.left = clamp(r.left + r.width / 2 - w / 2, 12, innerWidth - w - 12) + 'px'; loopMenu.style.top = (under ? r.bottom + 10 : Math.max(12, r.top - h - 10)) + 'px';
+  if (b.matches(':focus-visible')) loopMenu.querySelector('[aria-checked=true]').focus();
+}));
+loopMenu.addEventListener('click', e => { const b = e.target.closest('[data-loop]'); if (b) { setLoop(+b.dataset.loop); closeLoop(loopMenu.matches(':has(:focus-visible)')); } });
+loopMenu.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape' || e.key === 'Tab') return closeLoop(true); const by = { ArrowDown: 1, ArrowUp: 2 }[e.key]; if (by) { e.preventDefault(); const all = [...loopMenu.children]; all[(all.indexOf(document.activeElement) + by) % 3].focus(); } });
+document.addEventListener('pointerdown', e => { if (!loopMenu.contains(e.target) && !e.target.closest('.loop')) closeLoop(); }); addEventListener('resize', () => closeLoop());
+{ const kept = Math.min(2, +store.get('loop') || 0); seamless = kept === 2; if (seamless) PIECES.forEach(p => arrange(p)); setLoop(kept); } showDeck();
 addEventListener('keydown', e => { if (e.key === 'Escape') halt(1.4); });
 
 // When an installed iPhone app is left, iOS cuts Web Audio off mid-sound and holds the last scrap as a buzz,
@@ -222,7 +235,7 @@ function follow() {
   const to = clamp(page.scrollTop, 0, Math.max(0, page.scrollHeight - page.clientHeight));
   if (to !== scrolled) { scrolled = to; list.style.transform = `translate3d(0,${-to}px,0)`; }
 }
-page.addEventListener('scroll', follow, { passive: true }); page.addEventListener('scroll', () => { closeSounds(); closeBackdrops(); }, { passive: true });
+page.addEventListener('scroll', follow, { passive: true }); page.addEventListener('scroll', () => { closeSounds(); closeBackdrops(); closeLoop(); }, { passive: true });
 let W = 1, H = 1, clipTop = -999, miniDirty = true; // clipTop: where glass fades out under a phone's clock
 const stage = panes.find(p => p.stage);
 // iOS can move things after launch (the status bar area, the screen height) without a resize event,
@@ -449,7 +462,7 @@ const verts = new Float32Array(8 * 40000); let vn = 0;
 const put = (x, y, side, core, c, a) => { const i = vn * 8; verts[i] = x; verts[i + 1] = y; verts[i + 2] = side; verts[i + 3] = core; verts[i + 4] = c[0]; verts[i + 5] = c[1]; verts[i + 6] = c[2]; verts[i + 7] = a; vn++; };
 const pts = []; const addPoint = (x, y, s, ring, c, a) => pts.push(x, y, s, ring, c[0], c[1], c[2], a);
 let minis = [];
-const lastSound = p => p.end + TAIL * 0.5;
+const lastSound = p => p.round ? p.length : p.end + TAIL * 0.5;
 function buildMinis() {
   miniDirty = false; minis = []; vn = 0;
   const tiles = panes.filter(p => p.piece), tile = tiles[0], top = -tile.h / 2 + 22, room = Math.floor(verts.length / 8 / 4 / 2 / (tiles.length + 1)) - 2, text = Math.max(...[...document.querySelectorAll('.tiles span')].map(s => s.offsetHeight + parseFloat(getComputedStyle(s).bottom))), h = Math.max(24, tile.h - text - 34), M = Math.min(150, room);

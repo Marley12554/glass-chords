@@ -211,7 +211,7 @@ const prettyChord = n => n.replace(/#/g, '♯').replace(/([A-G])b/g, '$1♭').re
 // has just arrived waits until halfway. A voice left over from the last chord has
 // become the tense note, so it starts at once. A voice that will stay put is still.
 const TAIL = 1.6, BREATH = 0.45;
-let looping = false;
+let looping = false, seamless = false; // seamless: the last chord leads straight into the first, on the beat, like any other chord change
 function prepare(p) {
   let t = 0, shown = '';
   const add = (beats, name, same, notes, names, again) => { p.chords.push({ t, d: beats * p.beat, name, same, notes, names, again }); t += beats * p.beat; };
@@ -319,19 +319,25 @@ function arrange(p) {
   const cs = p.chords, last = cs.length - 1, t = p.total, inst = instrumentOf(p), slide = inst.struck ? 0 : inst.slide;
   // How long the move into chord c takes. `fresh`: sung as a new note, not slid into.
   const bend = (c, prev, v) => { const size = Math.abs(c.notes[v] - prev.notes[v]), fresh = !!c.again?.[v], leap = inst.real && size > 2; return { fresh, bent: !fresh && !leap && !inst.struck, g: fresh || inst.struck ? 0.03 : Math.min(leap ? 0.14 : p.glide * slide * (inst.real ? 0.6 : 1), prev.d * 0.4) }; };
-  p.length = t + TAIL * 0.4 + BREATH; p.passes ??= 1; // passes: how many times round it will go
-  p.end = Math.max(t * 0.5, t - TAIL * 0.6); // where the final chord starts to fade
+  const round = p.round = seamless; p.length = round ? t : t + TAIL * 0.4 + BREATH; p.passes ??= 1; // passes: how many times round it will go
+  p.end = round ? Infinity : Math.max(t * 0.5, t - TAIL * 0.6); // where the final chord starts to fade
   p.voices = Array.from({ length: N }, (_, v) => {
     // spans: when this voice is sounding at all. hits: a held note played again, over the top of itself. notes: each note on its own
     const moves = [], shakes = [], spans = [], hits = [], notes = []; let sung = null;
     const sing = (c, n) => notes.push({ t: c.t, e: Infinity, n }), close = (time, more) => Object.assign(notes.at(-1), { e: time, ...more });
     cs.forEach((c, i) => {
-      const n = c.notes[v], next = i < last ? cs[i + 1] : null, before = i > 0 ? cs[i - 1].notes[v] : null;
+      const n = c.notes[v], next = i < last ? cs[i + 1] : round ? cs[0] : null, before = i > 0 ? cs[i - 1].notes[v] : null;
       if (n === null) { if (before !== null) { spans.at(-1)[1] = c.t; close(c.t); } return; }
       if (before === null) { spans.push([c.t, Infinity]); if (sung !== null && sung !== n) moves.push({ t: c.t, g: 0.01, from: sung, n }); sing(c, n); }
       else if (before !== n) { const { g, bent, fresh } = bend(c, cs[i - 1], v); moves.push({ t: c.t, g, from: before, n }); close(c.t, bent ? { to: n, g } : { leap: true }); sing(c, n); if (fresh) { hits.push(c.t); notes.at(-1).hit = true; } else notes.at(-1).joined = true; }
       else if (c.again?.[v] || p.replay) { hits.push(c.t); close(c.t, { over: true }); sing(c, n); notes.at(-1).hit = true; }
       sung = n;
+      if (round && i === last) { // round the corner, into the first chord
+        const m = cs[0].notes[v], first = notes.find(q => q.t === 0);
+        if (m === null) { spans.at(-1)[1] = t; close(t); }
+        else if (m !== n) { const { g, bent } = bend(cs[0], c, v); moves.push({ t, g, from: n, n: m }); first.corner = 'join'; close(t, bent ? { to: m, g } : { leap: true }); }
+        else { if (p.replay) hits.push(t); first.corner = p.replay ? 'hit' : 'join'; close(t, { over: !!p.replay }); }
+      }
       if (inst.struck) return;
       if (next && next.notes[v] !== null && next.notes[v] !== n) {
         const off = c.t + c.d - bend(next, c, v).g, on = before === n ? c.t + 0.15 : c.t + c.d * 0.48;
@@ -428,6 +434,12 @@ class Engine {
     return this.ctx.createPeriodicWave(re, im, { disableNormalization: true });
   }
   play(piece, t0 = this.ctx.currentTime + 0.08, round = 0) { return new Session(this, piece, t0, round); }
+  // The kind of loop changed while `was` was sounding: carry on from the same spot in the newly arranged piece.
+  carryOn(was) {
+    const { piece } = was, now = this.ctx.currentTime, spot = Math.max(0, now - was.t0) % piece.length; arrange(piece);
+    const fresh = this.play(piece, now - (spot > piece.length - 0.05 ? 0 : spot)), g = fresh.out.gain;
+    g.setValueAtTime(0, now); g.linearRampToValueAtTime(piece.gain, now + 0.1); fresh.scheduleTo(now + 3); was.stop(0.2); return fresh;
+  }
   // Recordings are fetched and unpacked when first needed. The last few stay in memory.
   banks = new Map();
   ready(sound) { return !ZONES[sound] || !!this.banks.get(sound)?.buffer; }
@@ -504,12 +516,12 @@ class Session {
     const { piece, deep, drama: D, ctx, engine } = this, soft = this.inst.struck ? 0.5 : 1, at = time => Math.max(0, b + time), now = ctx.currentTime;
     const groups = piece.chords.filter((c, i) => !i || !c.same);
     groups.forEach((c, i) => {
-      const until = groups[i + 1]?.t ?? piece.end, long = until - c.t;
+      const until = groups[i + 1]?.t ?? Math.min(piece.end, piece.length), long = until - c.t;
       this.swell.gain.setTargetAtTime((1 - 0.45 * D * soft) * (1 + 0.3 * D), at(c.t), 0.1); this.swell.gain.setTargetAtTime((1 + 0.5 * D * soft) * (1 + 0.3 * D), at(c.t + Math.min(0.5, long * 0.25)), long * 0.38);
       if (engine.ready('drum') && b + c.t >= now - 0.02 && D > 0.2) { const { src, gain, begin } = engine.sample('drum', 36), hit = this.gain(gain * 2.4 * (D - 0.1)); src.connect(hit); hit.connect(this.toDry); hit.connect(this.toWet); begin(at(c.t), 0); this.sources.push(src); src.addEventListener('ended', () => hit.disconnect()); }
     });
     piece.chords.forEach(c => { const low = Math.min(...c.notes.filter(n => n !== null)); if (low === Infinity) return deep.env.setTargetAtTime(0, at(c.t), 0.1); const f = hz(low >= 40 ? low - 12 : low); deep.tones.forEach(t => t.setTargetAtTime(f, at(c.t), 0.05)); deep.env.setTargetAtTime(1, at(c.t), 0.12); });
-    deep.env.setTargetAtTime(0, at(piece.end), TAIL * 0.35);
+    if (!piece.round) deep.env.setTargetAtTime(0, at(piece.end), TAIL * 0.35);
   }
   // Queue whole passes through the piece until absolute time T is covered. Repeats are queued late, so looping can still be switched off.
   scheduleTo(T) { while (this.loops < this.piece.passes && this.t0 + this.loops * this.piece.length < T - (this.loops ? 1.8 : 0)) this.pass(this.loops++); }
@@ -518,7 +530,7 @@ class Session {
   pass(k) {
     const { piece } = this, b = this.t0 + k * piece.length, STEPS = 14;
     if (this.deep) this.passDrama(b);
-    if (this.sound !== 'organ') return piece.voices.forEach((voice, v) => voice.notes.forEach(note => this.sing(voice, v, note, b)));
+    if (this.sound !== 'organ') return piece.voices.forEach((voice, v) => voice.notes.forEach(note => this.sing(voice, v, k && note.corner ? { ...note, [note.corner === 'hit' ? 'hit' : 'joined']: true } : note, b)));
     piece.voices.forEach((voice, v) => {
       const { pitch, shake, env } = this.lines[v], cents = n => (n - voice.start) * 100;
       pitch.setValueAtTime(0, b);
@@ -528,7 +540,7 @@ class Session {
       });
       voice.shakes.forEach(([on, off]) => { shake.setTargetAtTime(1, b + on, VIB_IN); shake.setTargetAtTime(0, b + off, VIB_OUT); });
       // a held note played again swells up through itself and settles; it never stops
-      const loud = [...voice.spans.flatMap(([on, off]) => [[on, 1, 0.03], ...(off < piece.end ? [[off, 0, 0.022]] : [])]), ...voice.hits.flatMap(h => [[h - 0.02, 1.9, 0.03], [h + 0.07, 1, 0.24]]), [piece.end, 0, TAIL * 0.3]];
+      const loud = [...voice.spans.flatMap(([on, off]) => [[on, 1, 0.03], ...(off < piece.end ? [[off, 0, 0.022]] : [])]), ...voice.hits.flatMap(h => [[h - 0.02, 1.9, 0.03], [h + 0.07, 1, 0.24]]), ...(piece.round ? [] : [[piece.end, 0, TAIL * 0.3]])];
       loud.sort((x, y) => x[0] - y[0]).forEach(([time, to, tau]) => env.setTargetAtTime(to, Math.max(0, b + time), tau));
     });
   }
@@ -536,11 +548,11 @@ class Session {
   sing(voice, v, note, b) {
     const { ctx, inst, piece } = this, now = ctx.currentTime, final = note.e === Infinity, end = b + (final ? (inst.struck ? piece.length : piece.end) : note.e), let_go = final ? (inst.struck ? 0.5 : TAIL * 0.3) : inst.struck ? inst.ring : inst.release;
     if (end <= now) return;
-    const due = Math.max(0, b + note.t - (inst.early || 0)), time = Math.max(now, due), late = time - due, skip = inst.real && note.joined ? inst.skip || 0.13 : 0, { src, rate, gain, begin } = this.engine.sample(this.sound, note.n), env = ctx.createGain(), full = gain * [1, 0.92, 0.92, 1][v];
-    const swell = late > 0.02 ? 0.05 : inst.struck ? 0 : note.hit ? Math.min(0.06, inst.attack) : skip ? 0.11 : inst.attack, peak = note.hit && !inst.struck && late <= 0.02 ? 1.75 : 1; // a replayed note leans in, then settles
+    const due = Math.max(0, b + note.t - Math.min(inst.early || 0, (note.e - note.t) * 0.3)), time = Math.max(now, due), late = time - due, long = final ? 9 : note.e - note.t, skip = inst.real && (note.joined || long < 0.35) ? inst.skip || 0.13 : 0, { src, rate, gain, begin } = this.engine.sample(this.sound, note.n), env = ctx.createGain(), full = gain * [1, 0.92, 0.92, 1][v];
+    const swell = Math.min(long * 0.3, late > 0.02 ? 0.05 : inst.struck ? 0 : note.hit ? Math.min(0.06, inst.attack) : skip ? 0.11 : inst.attack), peak = note.hit && !inst.struck && late <= 0.02 ? 1.75 : 1; // a replayed note leans in, then settles
     if (swell) { env.gain.setValueAtTime(0, time); env.gain.linearRampToValueAtTime(full * peak, time + swell); if (peak > 1) env.gain.setTargetAtTime(full, time + swell + 0.05, 0.22); } else env.gain.setValueAtTime(full, time);
     if (note.to !== undefined && note.g > 0.04) for (let i = 0; i <= 14; i++) { const x = end - note.g + note.g * i / 14, y = rate * 2 ** ((note.to - note.n) * ease(i / 14) / 12); if (x > time) i ? src.playbackRate.linearRampToValueAtTime(y, x) : src.playbackRate.setValueAtTime(y, x); }
-    env.gain.setTargetAtTime(0, Math.max(end - (inst.struck || final ? 0 : inst.real && !note.over ? 0.04 : 0.02), time + swell), let_go * (inst.struck ? 1 : note.over ? 1.6 : inst.real ? 0.55 : 1));
+    env.gain.setTargetAtTime(0, Math.max(end - (inst.struck || final ? 0 : inst.real && !note.over ? 0.04 : 0.02), time + swell), Math.min(let_go * (inst.struck ? 1 : note.over ? 1.6 : inst.real ? 0.55 : 1), inst.struck ? 9 : Math.max(0.02, long * 0.35)));
     const mine = inst.struck ? [] : voice.shakes.filter(([on, off]) => on < (final ? piece.length : note.e) && off > note.t);
     if (mine.length) { const g = ctx.createGain(); g.gain.value = 0; const depth = rate * (2 ** (piece.vib[1] * inst.shake / 1200) - 1); this.lfo.connect(g).connect(src.playbackRate); mine.forEach(([on, off]) => { g.gain.setTargetAtTime(depth, Math.max(time, b + on), VIB_IN); g.gain.setTargetAtTime(0, Math.max(time, b + off), VIB_OUT); }); src.addEventListener('ended', () => { try { this.lfo.disconnect(g); } catch {} }); }
     src.connect(env).connect(this.seats[v]); begin(time, late + skip); src.stop(end + let_go * 7);
