@@ -1,4 +1,4 @@
-# Glass chords
+# Glass Chords
 
 Twelve slow organ progressions on liquid glass tiles, telling one story from Tragedy to Acceptance, plus one in the desert.
 

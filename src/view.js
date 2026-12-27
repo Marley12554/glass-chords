@@ -71,7 +71,7 @@ function halt(fade) {
   live.session.stop(fade); live.playing = false;
   $('#play-' + live.piece.id)?.setAttribute('aria-pressed', 'false');
   live = null; showSky(null); showDeck();
-  $('#title').textContent = 'Glass chords'; $('#how').textContent = HINT; $('#chord').textContent = '';
+  $('#title').textContent = 'Glass Chords'; $('#how').textContent = HINT; $('#chord').textContent = '';
 }
 // A new sound takes over mid-song, from the same spot.
 function swap() {

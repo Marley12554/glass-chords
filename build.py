@@ -31,7 +31,7 @@ app = app.replace('initial-scale=1">', '''initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#050a24">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Glass chords">
+<meta name="apple-mobile-web-app-title" content="Glass Chords">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">''')
 # The updater runs before the app, so even a broken build can still be replaced by the next one.
 app = app.replace('<canvas id="gl"', f'<script>\n{read("update.js")}\n</script>\n<canvas id="gl"', 1)
