@@ -13,7 +13,7 @@ const copy = x => JSON.parse(JSON.stringify(x));
 
 // A saved track, turned into something the player understands.
 function toPiece(t) {
-  return prepare({ id: t.id, mood: t.name, line: 'Made by you', about: 'Your own track, saved on this device', own: true, backdrop: t.backdrop || null, beat: 60 / t.bpm, glide: t.glide ?? 0.4, vib: t.vib || [5.5, 28], lead: 2, sound: INSTRUMENTS[t.sound] ? t.sound : 'organ', drama: t.drama || 0, replay: !!t.replay, wet: t.wet ?? 0.34, gain: t.gain ?? 1, colors: COLORS, steps: t.steps });
+  return prepare({ id: t.id, mood: t.name, line: 'Made by you', about: 'Your own track, saved on this device', own: true, backdrop: t.backdrop || null, beat: 60 / t.bpm, glide: t.glide ?? 0.4, vib: t.vib || [5.5, 28], lead: 2, sound: Object.keys(INSTRUMENTS).includes(t.sound) ? t.sound : 'organ', drama: t.drama || 0, replay: !!t.replay, wet: t.wet ?? 0.34, gain: t.gain ?? 1, colors: COLORS, steps: t.steps });
 }
 const BUILTIN = new Set(PIECES.map(p => p.id)); // prebuilt tracks can be duplicated, never edited or deleted
 const newId = () => 'my-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
@@ -409,6 +409,46 @@ const pick = {
   scrap: async id => { if (!await ask('Delete this track?', `“${nameOf(id)}” will be gone for good.`, 'Delete', 'Keep it')) return; tracks = tracks.filter(t => t.id !== id); save(); app.removePiece(id); }
 };
 Object.keys(pick).forEach(k => $('#' + k).addEventListener('click', () => { const id = dots.dataset.id; shut(); pick[k](id); }));
+
+// ---------- Backup and restore ----------
+// Everything goes into one file, for the person to keep. Restoring only ever adds: nothing already here is changed or replaced.
+$('#backup').addEventListener('click', async () => {
+  const day = new Date(), name = `Glass Chords backup ${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}.json`;
+  const text = JSON.stringify({ app: 'Glass Chords', version: 1, saved: day.toISOString(), tracks, choices: app.choices }, null, 1), file = new File([text], name, { type: 'application/json' });
+  if (matchMedia('(pointer:coarse)').matches && navigator.canShare?.({ files: [file] })) {
+    try { await navigator.share({ files: [file] }); app.tell('Backup made'); return; } catch (e) { if (e.name === 'AbortError') return; } // closed the share sheet; anything else, try a download
+  }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); app.tell('Backup saved to your downloads');
+});
+// Rebuilds a track from a file piece by piece, keeping only what makes sense.
+function clean(t) {
+  if (!valid(t) || !(t.bpm > 0) || t.steps.length > 4000) return null;
+  const num = (x, low, high, or) => Number.isFinite(x) ? clamp(x, low, high) : or, vib = Array.isArray(t.vib) ? t.vib : [];
+  return {
+    id: /^my-[a-z0-9]{1,24}$/.test(t.id) ? t.id : newId(), name: String(t.name || 'My track').slice(0, 24), bpm: clamp(t.bpm, 20, FAST), ...(t.replay ? { replay: true } : {}),
+    sound: Object.keys(INSTRUMENTS).includes(t.sound) ? t.sound : 'organ', drama: num(t.drama, 0, 1, 0), backdrop: app.knownScene(t.backdrop) ? t.backdrop : null,
+    glide: num(t.glide, 0, 3, 0.4), vib: [num(vib[0], 0, 12, 5.5), num(vib[1], 0, 100, 28)], wet: num(t.wet, 0, 1, 0.34), gain: num(t.gain, 0, 1.5, 1),
+    steps: t.steps.map(s => ({ d: num(s.d, 0.01, 64, 1), n: s.n.map(n => Number.isInteger(n) ? clamp(n, 12, 108) : null), ...(Array.isArray(s.again) ? { again: [0, 1, 2, 3].map(v => !!s.again[v]) } : {}) }))
+  };
+}
+$('#restore').addEventListener('click', () => $('#backupfile').click());
+$('#backupfile').addEventListener('change', async e => {
+  const file = e.target.files[0]; if (!file) return; let data = null;
+  try { if (file.size < 2e7) data = JSON.parse(await file.text()); } catch {} e.target.value = '';
+  if (data?.app !== 'Glass Chords' || !Array.isArray(data.tracks)) return void ask('That isn’t a backup', 'Pick a file that Back up made. Its name starts with “Glass Chords backup”.', 'OK');
+  const before = tracks, added = [], all = data.tracks.map(clean), read = all.filter(Boolean), here = t => tracks.some(q => mark(q) === mark(t));
+  tracks = [...tracks];
+  read.forEach(t => {
+    if (here(t)) return;
+    if (tracks.some(q => q.id === t.id)) { t.id = newId(); t.name = t.name.slice(0, 17) + ' backup'; if (here(t)) return; } // changed here since the backup: keep both
+    tracks.push(t); added.push(t);
+  });
+  save(); if (!saving) { tracks = before; save(); return void ask('Couldn’t restore', 'This browser isn’t letting the app store anything.', 'OK'); }
+  added.forEach(t => app.setPiece(toPiece(t))); app.takeChoices(data.choices);
+  const lost = all.length - read.length, count = n => n === 1 ? '1 track' : n + ' tracks';
+  if (lost) ask(added.length ? 'Restored ' + count(added.length) : 'Nothing restored', `${count(lost)} in that file couldn’t be read.`, 'OK'); else app.tell(added.length ? 'Restored ' + count(added.length) : 'Everything in it is already here');
+  if (added.length) app.reveal(added[0].id);
+});
 
 // If the app was closed in the middle of an edit, carry on from there.
 try { const kept = JSON.parse(localStorage.getItem(DRAFT)); if (kept && valid(kept.draft) && kept.base) { if (BUILTIN.has(kept.draft.id)) Object.assign(kept.draft, { id: newId(), name: ('My ' + kept.draft.name).slice(0, 24), isNew: true }); open(kept.draft, kept.base, kept.draft.isNew); } } catch {}

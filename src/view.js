@@ -281,7 +281,17 @@ panes.forEach(wire);
 
 // ---------- What the editor needs from here ----------
 globalThis.GlassApp = {
-  engine: wake, halt, tell, openSounds, closeSounds, openBackdrops, SCENES, showSky, get scene() { return sky.id === 'gradient' ? 'gradient:' + shown.id : sky.id; }, whenReady, set keepScene(fn) { keepScene = fn; }, set keepOwn(fn) { keepOwn = fn; }, set onLoop(fn) { onLoop = fn; },
+  engine: wake, halt, tell, openSounds, closeSounds, openBackdrops, SCENES, knownScene, showSky, get scene() { return sky.id === 'gradient' ? 'gradient:' + shown.id : sky.id; }, whenReady, set keepScene(fn) { keepScene = fn; }, set keepOwn(fn) { keepOwn = fn; }, set onLoop(fn) { onLoop = fn; },
+  // What has been picked for the prebuilt tracks, for a backup; and taking it back in, without replacing anything picked here since.
+  get choices() { return { sounds: picks, backdrops: scenes }; },
+  takeChoices({ sounds, backdrops: skies } = {}) {
+    PIECES.forEach(p => {
+      if (p.own) return; const pick = sounds?.[p.id];
+      if (Array.isArray(pick) && Object.keys(INSTRUMENTS).includes(pick[0]) && !(p.id in picks)) { p.sound = pick[0]; p.drama = clamp(+pick[1] || 0, 0, 1); picks[p.id] = [p.sound, p.drama]; if (p !== live?.piece) arrange(p); }
+      if (skies && p.id in skies && !(p.id in scenes)) { p.backdrop = scenes[p.id] = knownScene(skies[p.id]) ? skies[p.id] : null; }
+    });
+    store.set('sounds', JSON.stringify(picks)); store.set('backdrops', JSON.stringify(scenes)); showDeck();
+  },
   setEditing(on, glass = []) { editing = on; desk = glass.map(el => Object.assign(paneFor(el), { calm: +el.dataset.pane, sx: 1, sy: 1 })); page.style.visibility = on ? 'hidden' : ''; if (!on) { miniDirty = true; layout(); } },
   // Adds a track, or changes one that is already here without moving its tile.
   setPiece(piece) {
