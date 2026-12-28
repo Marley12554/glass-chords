@@ -14,7 +14,7 @@ with sync_playwright() as p:
     edit=lambda:(g.evaluate("document.querySelector('#mine .dots').click()"),wait(150),g.tap('#change'),wait(700))
     g.evaluate("document.querySelector('#mine .dots').click()"); wait(150); ok('own tracks have no Backdrop in the menu',g.evaluate("document.querySelector('#scene').hidden")); g.touchscreen.tap(200,4); wait(150); edit()
     on=lambda:g.evaluate("document.querySelector('#scenery [aria-pressed=true]').dataset.scene"); ok('row shows the current one',on()=='sea'); g.tap('#playdraft'); wait(1200)
-    a=g.evaluate("document.querySelector('#bar2').getAttribute('transform')"); g.tap('#scenery [data-scene=aurora]'); wait(500); ok('tap changes it, music plays on',sky()=='aurora' and on()=='aurora' and g.get_attribute('#playdraft','aria-pressed')=='true' and g.inner_text('#saved')=='Not saved yet'); g.screenshot(path='/tmp/b3.png')
+    a=g.evaluate('GlassApp.look().bar'); g.tap('#scenery [data-scene=aurora]'); wait(500); ok('tap changes it, music plays on',sky()=='aurora' and on()=='aurora' and g.get_attribute('#playdraft','aria-pressed')=='true' and g.inner_text('#saved')=='Not saved yet'); g.screenshot(path='/tmp/b3.png')
     x=c.new_cdp_session(g); r=g.locator('#scenery').bounding_box(); s0=g.evaluate("document.querySelector('#scenery').scrollLeft"); x.send('Input.dispatchTouchEvent',{'type':'touchStart','touchPoints':[{'x':300,'y':r['y']+25}]})
     for i in range(12): x.send('Input.dispatchTouchEvent',{'type':'touchMove','touchPoints':[{'x':300-15*i,'y':r['y']+25}]}); wait(16)
     x.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]}); wait(500); ok('swiping scrolls and picks nothing',g.evaluate("document.querySelector('#scenery').scrollLeft")>s0+60 and sky()=='aurora')

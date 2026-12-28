@@ -380,14 +380,16 @@ void main(){
   float aa=.75/dpr, inside=smoothstep(aa,-aa,d);
   float sh=sd(P-vec2(0.,9.)); float shade=.30*exp(-max(sh,0.)/13.)*smoothstep(46.,20.,sh);
   if(inside<=0.){ vec2 w=P+B.xy; shade*=1.-.85*smoothstep(.62,.95,dot(texture(S,vec2(w.x/R.x,1.-w.y/R.y)).rgb,vec3(.3,.59,.11))); O=vec4(tint*play*.16*exp(-max(d,0.)/11.),shade)*clip; return; }
-  vec2 g=vec2(sd(P+vec2(.6,0.))-sd(P-vec2(.6,0.)),sd(P+vec2(0.,.6))-sd(P-vec2(0.,.6))); g=normalize(g+1e-5);
-  float bez=min(26.,rad*.86), x=clamp(-d/bez,0.,1.), u=1.-x;
+  float bez=min(26.,rad*.86); bool flat_=-d>bez; // the middle of a pane is flat: nothing bends there, so it needs far less work than the rim
+  vec2 g=vec2(0.,-1.); if(!flat_) g=vec2(sd(P+vec2(.6,0.))-sd(P-vec2(.6,0.)),sd(P+vec2(0.,.6))-sd(P-vec2(0.,.6))); g=normalize(g+1e-5);
+  float x=clamp(-d/bez,0.,1.), u=1.-x;
   float height=pow(1.-u*u*u*u,.25), slope=min(u*u*u/pow(max(1.-u*u*u*u,1e-4),.75),7.);
   float th=atan(slope*.95), dev=th-asin(sin(th)/1.5);
   float bend=tan(dev)*(height*bez+30.)*1.55;
   vec2 base=B.xy+P*.965-g*bend;
   vec3 c=vec3(0), w=vec3(0); float blur=mix(1.6,mix(3.4,7.,calm),smoothstep(.2,1.,x));
-  for(int i=0;i<14;i++){ float f=(float(i)+.5)/14., k=f*2.-1., an=float(i)*2.39996;
+  if(flat_){ float lod=log2(max(blur*dpr*.8,1.)); for(int i=0;i<4;i++){ float an=float(i)*1.5708+.6; vec2 q=base+vec2(cos(an),sin(an))*blur*.62; c+=textureLod(S,vec2(q.x/R.x,1.-q.y/R.y),lod).rgb; } w=vec3(4.); }
+  else for(int i=0;i<14;i++){ float f=(float(i)+.5)/14., k=f*2.-1., an=float(i)*2.39996;
     vec2 q=base-g*bend*k*.16+vec2(cos(an),sin(an))*sqrt(f)*blur;
     vec3 ww=vec3(smoothstep(.15,-.75,k)+.06,exp(-k*k*5.),smoothstep(-.15,.75,k)+.06);
     c+=textureLod(S,vec2(q.x/R.x,1.-q.y/R.y),log2(max(blur*dpr*.55,1.))).rgb*ww; w+=ww; }
@@ -464,7 +466,7 @@ function resize() {
   canvas.width = w; canvas.height = h; G.dpr = w / W;
   if (G.scene) [G.scene, G.softA, G.softB].forEach(t => { gl.deleteTexture(t.tex); gl.deleteFramebuffer(t.fb); });
   const k = Math.min(0.5, 560 / Math.max(W, H) * 1.15), sw = Math.round(W * k), sh = Math.round(H * k);
-  G.scene = target(w, h, false, true); G.softA = target(sw, sh, G.float, false); G.softB = target(sw, sh, G.float, false);
+  G.scene = target(w, h, false, true); G.softA = target(sw, sh, G.float, false); G.softB = target(sw, sh, G.float, false); G.unseen = true;
 }
 
 // ---------- Ribbon geometry ----------
@@ -547,17 +549,29 @@ function chordLines(vis) {
 }
 
 // ---------- Every frame ----------
-let last = 0, travel = 40, speed = 0.4, energy = 0, time = 0, slow = 0, frames = 0;
+let last = 0, travel = 40, speed = 0.4, energy = 0, time = 0, lookAgain = 0;
 function frame(ms) {
   requestAnimationFrame(frame);
   if (gl.isContextLost() || !G) return;
-  const dt = Math.min(0.1, (ms - last) / 1000 || 0.016); last = ms; step(dt);
-  // drop resolution on machines that can't keep up
-  if (document.hasFocus() && ++frames > 40) { slow = mix(slow, dt, 0.05); if (slow > 0.026 && quality > 0.5) { quality *= 0.82; slow = 0.016; frames = 0; } }
+  const dt = Math.min(0.1, (ms - last) / 1000 || 0.016); last = ms; step(dt); pace(dt);
 }
+// Keeps it smooth. Twice a second it looks at how frames have been landing. If many miss their turn, resolution drops a notch;
+// if that turns out not to help (Low Power Mode holds every page at 30), it goes back up and leaves things be. When all is well for a while, it tries a notch up.
+const NOTCHES = [1, 0.86, 0.74, 0.62]; let notch = 0, gaps = [], calmFor = 0, tried = 0, before = 0, held = false, settle = 1;
+function pace(dt) {
+  if (document.hidden || dt >= 0.1 || (settle -= dt) > 0) { gaps = []; return; }
+  gaps.push(dt); if (gaps.length < 45) return;
+  const sorted = [...gaps].sort((a, b) => a - b), mean = gaps.reduce((a, b) => a + b) / gaps.length, best = sorted[4]; gaps = [];
+  const missing = mean > Math.min(best, 1 / 58) * 1.18;
+  if (tried && mean > before * 0.93 && ++tried > 2) { notch = 0; held = true; tried = 0; settle = 0.6; } // two notches down and no faster: something else is holding it
+  else if (missing && !held && notch < NOTCHES.length - 1) { if (!tried) { before = mean; tried = 1; } notch++; calmFor = 0; settle = 0.6; }
+  else if (!missing) { tried = 0; calmFor++; if (notch && calmFor > 30) { notch--; calmFor = 0; settle = 0.6; } }
+  quality = NOTCHES[notch];
+}
+document.addEventListener('visibilitychange', () => { held = false; tried = 0; gaps = []; settle = 1.5; calmFor = 0; });
 function step(dt) {
   budget = Math.min(6, budget + dt * 2);
-  if (budget >= 1 && measure() !== shape) { budget--; layout(); }
+  if ((lookAgain -= dt) <= 0) { lookAgain = 0.1; if (budget >= 1 && measure() !== shape) { budget--; layout(); } }
   follow();
   const move = calm.matches ? 0.25 : 1;
   time += dt;
@@ -594,10 +608,10 @@ function step(dt) {
 }
 function pass(prog, to) { gl.bindFramebuffer(gl.FRAMEBUFFER, to ? to.fb : null); const w = to ? to.w : canvas.width, h = to ? to.h : canvas.height; gl.viewport(0, 0, w, h); gl.useProgram(prog.p); if (prog.u.Q) gl.uniform2f(prog.u.Q, w, h); if (prog.u.R) gl.uniform2f(prog.u.R, W, H); return prog.u; }
 const skyUniforms = u => { gl.uniform1f(u.T, travel); gl.uniform1f(u.t, time); gl.uniform1f(u.E, energy); if (u['pal[0]']) { gl.uniform3fv(u['pal[0]'], inks); gl.uniform1f(u.multi, rainbow); } };
-function drawSky(s, soft, alpha) {
-  const pr = skyPrograms(s);
-  gl.disable(gl.BLEND); let u = pass(pr.soft, soft); skyUniforms(u); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-  u = pass(pr.crisp, G.scene); skyUniforms(u); gl.uniform1f(u.A, alpha); gl.bindTexture(gl.TEXTURE_2D, soft.tex);
+let skyWait = 0, skyHalf = false;
+function softSky(s, soft) { gl.disable(gl.BLEND); const u = pass(skyPrograms(s).soft, soft); skyUniforms(u); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
+function crispSky(s, soft, alpha) {
+  gl.disable(gl.BLEND); const u = pass(skyPrograms(s).crisp, G.scene); skyUniforms(u); gl.uniform1f(u.A, alpha); gl.bindTexture(gl.TEXTURE_2D, soft.tex);
   if (alpha < 1) { gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); }
   gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 }
@@ -606,17 +620,25 @@ function draw(dt) {
   resize(); if (miniDirty) buildMinis();
   gl.activeTexture(gl.TEXTURE0); gl.bindVertexArray(G.quad);
   const k = skyMix * skyMix * (3 - 2 * skyMix);
-  if (oldSky && skyMix < 1) drawSky(oldSky, G.softB, 1);
-  drawSky(sky, G.softA, oldSky ? k : 1);
-
-  gl.bindTexture(gl.TEXTURE_2D, G.scene.tex); gl.generateMipmap(gl.TEXTURE_2D);
+  // The sky drifts slowly, so it is redrawn 30 times a second whatever the screen does, half of the work at a time.
+  // Everything that moves with the music or a finger is drawn on every frame.
+  skyWait -= dt;
+  if (skyWait <= 0 || G.unseen) {
+    skyWait = Math.max(skyWait + 1 / 60, -1 / 60); const both = G.unseen || skyMix < 1; G.unseen = false;
+    if (both || !skyHalf) { if (oldSky && skyMix < 1) softSky(oldSky, G.softB); softSky(sky, G.softA); }
+    if (both || skyHalf) { if (oldSky && skyMix < 1) crispSky(oldSky, G.softB, 1); crispSky(sky, G.softA, oldSky ? k : 1); gl.bindTexture(gl.TEXTURE_2D, G.scene.tex); gl.generateMipmap(gl.TEXTURE_2D); }
+    skyHalf = !skyHalf;
+  }
+  gl.bindTexture(gl.TEXTURE_2D, G.scene.tex);
   gl.disable(gl.BLEND); gl.bindVertexArray(G.quad); pass(G.blit, null); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 
   const shownPanes = editing ? desk : panes;
   if (editing) desk.forEach(p => { const r = p.el.getBoundingClientRect(); Object.assign(p, { x: r.left + r.width / 2, top: r.top + r.height / 2, w: r.width, h: r.height, r: p.r || parseFloat(getComputedStyle(p.el).borderRadius) }); });
   gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   u = pass(G.glass, null); gl.uniform1f(u.dpr, G.dpr); gl.uniform1f(u.beat, energy);
+  const inView = p => p.top - p.h / 2 - 50 < H && p.top + p.h / 2 + 50 > (editing ? 0 : p.piece || p.y > stage.y + stage.h ? clipTop : 0);
   shownPanes.forEach(p => {
+    if (!inView(p)) return;
     const c = p.piece ? p.piece.rgb[1] : [1, 1, 1];
     gl.uniform4f(u.B, p.x + p.dx, p.top + p.dy, p.w / 2 * p.sx, p.h / 2 * p.sy); gl.uniform1f(u.rad, Math.min(p.r, p.h / 2)); gl.uniform1f(u.gleam, p.gleam); gl.uniform1f(u.hover, p.hover); gl.uniform1f(u.play, p.play);
     gl.uniform1f(u.clipY, editing ? -999 : clipTop); gl.uniform1f(u.calm, p.calm ?? (p.stage ? 1 : 0)); gl.uniform2f(u.L, p.lx, p.ly); gl.uniform2f(u.ptr, pointer.x - p.x, pointer.y - p.top); gl.uniform3f(u.tint, c[0], c[1], c[2]);
@@ -626,7 +648,7 @@ function draw(dt) {
   u = pass(G.ribbon, null); gl.bindVertexArray(G.minis.vao); gl.uniform1f(u.mini, 1); gl.uniform1f(u.wide, 8); gl.uniform1f(u.clipY, clipTop);
   const dots = [];
   panes.forEach(p => {
-    const m = p.piece && minis.find(x => x.piece === p.piece); if (!m) return;
+    const m = p.piece && inView(p) && minis.find(x => x.piece === p.piece); if (!m) return;
     const on = live?.piece === p.piece && live.now > 0, head = on ? Math.min(1, (p.piece.passes > 1 ? live.now % p.piece.length : live.now) / lastSound(p.piece)) : -1;
     gl.uniform2f(u.U, p.x + p.dx, p.top + p.dy); gl.uniform2f(u.K, p.sx, p.sy); gl.uniform1f(u.head, head); gl.uniform1f(u.bright, 1 + 0.35 * p.hover);
     drawStrips(u, m.strips);

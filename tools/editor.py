@@ -11,8 +11,8 @@ with sync_playwright() as p:
     mine = "document.querySelector('#mine .dots:not(.x)')"
     g.tap('.dots[data-id=tragedy]'); g.wait_for_timeout(300); items = lambda: g.evaluate("[...document.querySelectorAll('#menu button')].filter(b=>!b.hidden).map(b=>b.textContent).join()"); print('prebuilt menu:', items()); g.screenshot(path='/tmp/e6.png')
     g.tap('#dupetrack'); g.wait_for_timeout(1300); g.tap('#mine .dots'); g.wait_for_timeout(300); print('own menu:', items()); g.screenshot(path='/tmp/e7.png'); g.tap('#change'); g.wait_for_timeout(900); g.screenshot(path='/tmp/e1.png')
-    cdp = ctx.new_cdp_session(g); shift = lambda s: g.evaluate(f"+/translate\\(([-\\d.]+)/.exec(document.querySelector('{s}').getAttribute('transform'))[1]")
-    notes = lambda: g.evaluate("[...document.querySelectorAll('.dot')].map(d=>d.getAttribute('cy')).join()"); box = g.locator('#rollart').bounding_box()
+    cdp = ctx.new_cdp_session(g); shift = lambda s: g.evaluate("GlassApp.look()")['cam' if s == '#cam' else 'bar'] * (-1 if s == '#cam' else 1)
+    notes = lambda: g.evaluate("[...document.querySelectorAll('.dot')].map(d=>d.getAttribute('cy')).join()"); box = g.locator('#roll').bounding_box()
     def drag(x, y, dx, dy, hold=0, end=True, n=12):
         cdp.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': [{'x': x, 'y': y}]})
         for i in range(1, n + 1): cdp.send('Input.dispatchTouchEvent', {'type': 'touchMove', 'touchPoints': [{'x': x + dx * i / n, 'y': y + dy * i / n}]}); g.wait_for_timeout(16)

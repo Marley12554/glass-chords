@@ -27,7 +27,7 @@ tracks = tracks.filter(valid); tracks.forEach(t => { if (t.sky === 'desert' && t
 if (tracks.some(t => BUILTIN.has(t.id))) { tracks.forEach(t => { if (BUILTIN.has(t.id)) { t.id = newId(); t.name = ('My ' + t.name).slice(0, 24); } }); save(); }
 tracks.forEach(t => app.setPiece(toPiece(t)));
 
-const E = $('#editor'), roll = $('#roll'), svg = $('#rollart');
+const E = $('#editor'), roll = $('#roll'), svg = $('#rollart'), barart = $('#barart');
 let draft = null, base = '', at = 0, who = 3, undo = [], session = null, sessionPiece = null, held = null, raf = 0;
 let pos = 0;               // where the bar is, in beats from the start
 let cam = 0, camTo = null; // how far the roll is scrolled, and where it is gliding to
@@ -145,8 +145,8 @@ function draw() {
   span = span ? [Math.min(span[0], Math.max(LOW, lo)), Math.max(span[1], Math.min(HIGH, hi))] : [Math.max(LOW, lo), Math.min(HIGH, hi)];
   const end = X.at(-1), rows = [], out = [];
   for (let n = Math.ceil(span[0]); n <= span[1]; n++) {
-    if ([1, 3, 6, 8, 10].includes(pc(n))) rows.push(`<rect x="0" width="${wide}" y="${f1(yOf(n) - per() / 2)}" height="${f1(per())}" fill="#fff" fill-opacity=".028"/>`);
-    if (pc(n) === 0) rows.push(`<line x1="0" x2="${wide}" y1="${f1(yOf(n))}" y2="${f1(yOf(n))}" stroke="#fff" stroke-opacity=".13"/>`);
+    if ([1, 3, 6, 8, 10].includes(pc(n))) rows.push(`<rect x="0" width="${wide * 3}" y="${f1(yOf(n) - per() / 2)}" height="${f1(per())}" fill="#fff" fill-opacity=".028"/>`);
+    if (pc(n) === 0) rows.push(`<line x1="0" x2="${wide * 3}" y1="${f1(yOf(n))}" y2="${f1(yOf(n))}" stroke="#fff" stroke-opacity=".13"/>`);
   }
   let t = 0, shown = '';
   draft.steps.forEach((s, i) => {
@@ -172,13 +172,20 @@ function draw() {
   if (fresh !== null) out.push(`<rect class="fresh" x="${f1(X[fresh] + 1)}" y="${RULER}" width="${f1(X[fresh + 1] - X[fresh] - 2)}" height="${hgt - RULER - FOOT}" rx="14" fill="#fff"/>`);
   $('#count').textContent = `Chord ${at + 1} of ${draft.steps.length}`; if (fresh !== null) { const c = $('#count'); c.classList.remove('bump'); c.offsetWidth; c.classList.add('bump'); } fresh = null;
   const foot = hgt - 4;
-  svg.setAttribute('width', wide); svg.setAttribute('height', hgt);
+  svg.setAttribute('width', wide * 3); barart.setAttribute('height', hgt); svg.setAttribute('height', hgt);
   svg.innerHTML = `<defs><linearGradient id="pick" x2="0" y2="1"><stop stop-color="#fff" stop-opacity=".20"/><stop offset=".5" stop-color="#fff" stop-opacity=".07"/><stop offset="1" stop-color="#fff" stop-opacity=".13"/></linearGradient></defs>
-<g>${rows.join('')}</g><line x1="0" x2="${wide}" y1="${RULER}" y2="${RULER}" stroke="#fff" stroke-opacity=".16"/><g id="cam">${out.join('')}
-<g id="bar2"><path d="M0 14V${foot - 12}" stroke="#fff" stroke-width="9" stroke-opacity=".16" stroke-linecap="round"/><path d="M0 12V${foot - 10}" stroke="#fff" stroke-width="2.2"/><path d="M-8 4H8L0 16Z M-8 ${foot}H8L0 ${foot - 12}Z" fill="#fff" stroke="#fff" stroke-width="3" stroke-linejoin="round"/></g></g>`;
-  place(); if (!session) read(at); labels();
+<g>${rows.join('')}</g><line x1="0" x2="${wide * 3}" y1="${RULER}" y2="${RULER}" stroke="#fff" stroke-opacity=".16"/><g id="cam">${out.join('')}</g>`;
+  barart.innerHTML = `<g transform="translate(12 0)"><path d="M0 14V${foot - 12}" stroke="#fff" stroke-width="9" stroke-opacity=".16" stroke-linecap="round"/><path d="M0 12V${foot - 10}" stroke="#fff" stroke-width="2.2"/><path d="M-8 4H8L0 16Z M-8 ${foot}H8L0 ${foot - 12}Z" fill="#fff" stroke="#fff" stroke-width="3" stroke-linejoin="round"/></g>`;
+  place(true); if (!session) read(at); labels();
 }
-function place() { $('#cam')?.setAttribute('transform', `translate(${(-cam).toFixed(2)} 0)`); $('#bar2')?.setAttribute('transform', `translate(${xOf(pos).toFixed(2)} 0)`); }
+// The drawing is three screens wide and slides as one finished picture; it is only drawn again when the view nears its end.
+// The bar is a picture of its own on top. So scrolling and playing cost next to nothing.
+let from = 0;
+function place(fresh) {
+  if (fresh || Math.abs(cam - from - wide) > wide * 0.85) { from = Math.round(cam - wide); $('#cam')?.setAttribute('transform', `translate(${-from} 0)`); }
+  svg.style.transform = `translate3d(${(from - cam).toFixed(2)}px,0,0)`; barart.style.transform = `translate3d(${(xOf(pos) - cam - 12).toFixed(2)}px,0,0)`;
+}
+app.look = () => ({ cam, bar: xOf(pos) }); // for the tests
 function labels() {
   const n = step().n[who], prev = at ? draft.steps[at - 1].n[who] : null, same = n !== null && prev === n;
   $('#who').style.background = COLORS[who]; $('#whatnote').textContent = `${WHO[who]} ${n === null ? 'off' : (x => x + octave(n, x))(nameChord(step().n, tone).names[who])}`;
@@ -269,7 +276,7 @@ const peek = () => { const i = stepAt(pos); if (i !== lastRead) { lastRead = i; 
 // ---------- Hands ----------
 // Empty space only ever scrolls. A note moves only when the finger starts on it and goes up or down.
 // The bar is grabbed by its line, its caps, or anywhere along the ruler.
-const spot = e => { const r = svg.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+const spot = e => { const r = roll.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
 function show(i) { const a = X[i] - 24, b = X[i + 1] + 24; if (session) return; if (a < cam) camTo = clamp(a, 0, camMax()); else if (b > cam + wide) camTo = clamp(Math.min(a, b - wide), 0, camMax()); }
 const goto = i => { at = clamp(i, 0, draft.steps.length - 1); draw(); show(at); };
 function noteUnder(x, y, reach) {
@@ -410,15 +417,15 @@ const pick = {
 };
 Object.keys(pick).forEach(k => $('#' + k).addEventListener('click', () => { const id = dots.dataset.id; shut(); pick[k](id); }));
 
-// ---------- Backup and restore ----------
-// Everything goes into one file, for the person to keep. Restoring only ever adds: nothing already here is changed or replaced.
+// ---------- Exporting and importing tracks ----------
+// Everything goes into one file, for the person to keep. Importing only ever adds: nothing already here is changed or replaced.
 $('#backup').addEventListener('click', async () => {
-  const day = new Date(), name = `Glass Chords backup ${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}.json`;
+  const day = new Date(), name = `Glass Chords tracks ${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}.json`;
   const text = JSON.stringify({ app: 'Glass Chords', version: 1, saved: day.toISOString(), tracks, choices: app.choices }, null, 1), file = new File([text], name, { type: 'application/json' });
   if (matchMedia('(pointer:coarse)').matches && navigator.canShare?.({ files: [file] })) {
-    try { await navigator.share({ files: [file] }); app.tell('Backup made'); return; } catch (e) { if (e.name === 'AbortError') return; } // closed the share sheet; anything else, try a download
+    try { await navigator.share({ files: [file] }); app.tell('Tracks exported'); return; } catch (e) { if (e.name === 'AbortError') return; } // closed the share sheet; anything else, try a download
   }
-  const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); app.tell('Backup saved to your downloads');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); app.tell('Exported to your downloads');
 });
 // Rebuilds a track from a file piece by piece, keeping only what makes sense.
 function clean(t) {
@@ -435,18 +442,18 @@ $('#restore').addEventListener('click', () => $('#backupfile').click());
 $('#backupfile').addEventListener('change', async e => {
   const file = e.target.files[0]; if (!file) return; let data = null;
   try { if (file.size < 2e7) data = JSON.parse(await file.text()); } catch {} e.target.value = '';
-  if (data?.app !== 'Glass Chords' || !Array.isArray(data.tracks)) return void ask('That isn’t a backup', 'Pick a file that Back up made. Its name starts with “Glass Chords backup”.', 'OK');
+  if (data?.app !== 'Glass Chords' || !Array.isArray(data.tracks)) return void ask('That file won’t work here', 'Pick one made with Export tracks. Its name starts with “Glass Chords”.', 'OK');
   const before = tracks, added = [], all = data.tracks.map(clean), read = all.filter(Boolean), here = t => tracks.some(q => mark(q) === mark(t));
   tracks = [...tracks];
   read.forEach(t => {
     if (here(t)) return;
-    if (tracks.some(q => q.id === t.id)) { t.id = newId(); t.name = t.name.slice(0, 17) + ' backup'; if (here(t)) return; } // changed here since the backup: keep both
+    if (tracks.some(q => q.id === t.id)) { t.id = newId(); t.name = t.name.slice(0, 15) + ' imported'; if (here(t)) return; } // changed here since it was exported: keep both
     tracks.push(t); added.push(t);
   });
-  save(); if (!saving) { tracks = before; save(); return void ask('Couldn’t restore', 'This browser isn’t letting the app store anything.', 'OK'); }
+  save(); if (!saving) { tracks = before; save(); return void ask('Couldn’t import', 'This browser isn’t letting the app store anything.', 'OK'); }
   added.forEach(t => app.setPiece(toPiece(t))); app.takeChoices(data.choices);
   const lost = all.length - read.length, count = n => n === 1 ? '1 track' : n + ' tracks';
-  if (lost) ask(added.length ? 'Restored ' + count(added.length) : 'Nothing restored', `${count(lost)} in that file couldn’t be read.`, 'OK'); else app.tell(added.length ? 'Restored ' + count(added.length) : 'Everything in it is already here');
+  if (lost) ask(added.length ? 'Imported ' + count(added.length) : 'Nothing imported', `${count(lost)} in that file couldn’t be read.`, 'OK'); else app.tell(added.length ? 'Imported ' + count(added.length) : 'Everything in it is already here');
   if (added.length) app.reveal(added[0].id);
 });
 
