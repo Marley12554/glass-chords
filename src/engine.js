@@ -329,7 +329,7 @@ function arrange(p) {
       const n = c.notes[v], next = i < last ? cs[i + 1] : round ? cs[0] : null, before = i > 0 ? cs[i - 1].notes[v] : null;
       if (n === null) { if (before !== null) { spans.at(-1)[1] = c.t; close(c.t); } return; }
       if (before === null) { spans.push([c.t, Infinity]); if (sung !== null && sung !== n) moves.push({ t: c.t, g: 0.01, from: sung, n }); sing(c, n); }
-      else if (before !== n) { const { g, bent, fresh } = bend(c, cs[i - 1], v); moves.push({ t: c.t, g, from: before, n }); close(c.t, bent ? { to: n, g } : { leap: true }); sing(c, n); if (fresh) { hits.push(c.t); notes.at(-1).hit = true; } else notes.at(-1).joined = true; }
+      else if (before !== n) { const { g, bent, fresh } = bend(c, cs[i - 1], v); moves.push({ t: c.t, g, from: before, n }); close(c.t, bent ? { to: n, g } : { leap: true, over: fresh }); sing(c, n); if (fresh) { hits.push(c.t); notes.at(-1).hit = true; } else notes.at(-1).joined = true; }
       else if (c.again?.[v] || p.replay) { hits.push(c.t); close(c.t, { over: true }); sing(c, n); notes.at(-1).hit = true; }
       sung = n;
       if (round && i === last) { // round the corner, into the first chord
@@ -346,8 +346,8 @@ function arrange(p) {
     });
     // Where one note hands over to the next, both fade across the beat by matching amounts, so the sound neither sags nor surges.
     const span = (x, y) => Math.min(0.17, 0.45 * Math.min(x.e - x.t, (y.e === Infinity ? t : y.e) - y.t));
-    notes.forEach((q, i) => { const next = notes[i + 1]; if (next && next.t === q.e) q.out = next.in = span(q, next); });
-    if (round && notes[0]?.corner) notes.at(-1).out = notes[0].turn = span(notes.at(-1), notes[0]);
+    notes.forEach((q, i) => { const next = notes[i + 1]; if (next && next.t === q.e) q.out = next.in = span(q, next) * (q.over ? 2.4 : 1); }); // a note played again overlaps itself for longer
+    if (round && notes[0]?.corner) notes.at(-1).out = notes[0].turn = span(notes.at(-1), notes[0]) * (notes.at(-1).over ? 2.4 : 1);
     const joined = shakes.reduce((out, [on, off]) => { const prev = out.at(-1); if (prev && on - prev[1] < 0.2) prev[1] = off; else out.push([on, off]); return out; }, []);
     return { start: cs.find(c => c.notes[v] !== null)?.notes[v] ?? 60, on: spans[0]?.[0] ?? 0, spans, moves, hits, notes, shakes: joined };
   });
@@ -456,6 +456,13 @@ class Engine {
       // Browsers disagree by a few hundredths on where an mp3 begins, so each file opens with a click at 0.1 s to measure from.
       const d = buffer.getChannelData(0), n = Math.floor(buffer.sampleRate * 0.19); let top = 0; for (let i = 0; i < n; i++) if (Math.abs(d[i]) > Math.abs(d[top])) top = i;
       bank.shift = top / buffer.sampleRate - 0.1; bank.zones = ZONES[sound].zones; bank.buffer = buffer;
+      // How each recording begins: how long before it speaks, and how loud that is next to its held tone. Replayed notes use this to come in alike.
+      bank.onsets = bank.zones.map(z => {
+        if (!z[3]) return { skip: 0, top: 1 };
+        const sr = buffer.sampleRate, hop = Math.round(sr * 0.02), a = Math.round((z[1] + bank.shift) * sr), rms = (from, len) => { let q = 0; for (let i = from; i < from + len; i++) q += (d[i] || 0) ** 2; return Math.sqrt(q / len); };
+        const held = rms(a + Math.round(z[2] * sr), Math.round((z[3] - z[2]) * sr)) || 1, start = Array.from({ length: Math.min(50, Math.floor(z[2] / 0.02)) }, (_, k) => rms(a + k * hop, hop) / held), soft = Math.max(...start.slice(0, 25)) < 1.25, speaks = Math.max(0, start.findIndex(x => x > (soft ? 0.8 : 0.55))), skip = Math.max(0, speaks * 0.02 - (soft ? 0.01 : 0.05)), k = Math.floor(skip / 0.02);
+        return { skip, soft, top: Math.max(0.5, ...start.slice(k, k + 14)) };
+      });
       for (const [k, b] of this.banks) { if (this.banks.size <= 5) break; if (k !== sound && b.buffer) this.banks.delete(k); }
     }).catch(e => { this.banks.delete(sound); throw e; });
     return bank.coming;
@@ -468,7 +475,7 @@ class Engine {
     src.buffer = bank.buffer; src.playbackRate.value = rate;
     if (z[3]) { src.loop = true; src.loopStart = at + z[2]; src.loopEnd = at + z[3]; }
     // `steady`: come in past the breath or the hammer, somewhere inside the loop, already at full tone
-    return { src, rate, gain: z[5], begin: (time, skip, steady) => steady !== undefined && z[3] ? src.start(time, at + z[2] + steady * (z[3] - z[2])) : z[3] ? src.start(time, at + Math.min(skip * rate, z[2])) : src.start(time, at + Math.min(skip * rate, z[4]), Math.max(0, z[4] - skip * rate)) };
+    return { src, rate, gain: z[5], onset: bank.onsets[bank.zones.indexOf(z)], begin: (time, skip, steady) => steady !== undefined && z[3] ? src.start(time, at + z[2] + steady * (z[3] - z[2])) : z[3] ? src.start(time, at + Math.min(skip * rate, z[2])) : src.start(time, at + Math.min(skip * rate, z[4]), Math.max(0, z[4] - skip * rate)) };
   }
 }
 
@@ -561,19 +568,21 @@ class Session {
   sing(voice, v, note, b) {
     const { ctx, inst, piece } = this, now = ctx.currentTime, final = note.e === Infinity, end = b + (final ? (inst.struck ? piece.length : piece.end) : note.e), let_go = final ? (inst.struck ? 0.5 : TAIL * 0.3) : inst.struck ? inst.ring : inst.release;
     if (end <= now) return;
-    const long = final ? 9 : note.e - note.t, cross = !inst.struck && note.in ? note.in : 0, due = Math.max(0, b + note.t - (cross ? cross / 2 : Math.min(inst.early || 0, long * 0.3))), time = Math.max(now, due), late = time - due;
-    const { src, rate, gain, begin } = this.engine.sample(this.sound, note.n), env = ctx.createGain(), full = gain * [1, 0.92, 0.92, 1][v], peak = note.hit && !inst.struck && late <= 0.02 ? 1.45 : 1; // a replayed note leans in, then settles
-    const swell = late > 0.02 ? Math.min(0.05, long * 0.3) : cross || (inst.struck ? 0 : Math.min(inst.attack, long * 0.3)), CURVE = 10, quarter = Math.PI / 2;
+    const long = final ? 9 : note.e - note.t, again = note.hit && !inst.struck, cross = !inst.struck && !again && note.in ? note.in : 0, due = Math.max(0, b + note.t - (cross ? cross / 2 : again ? Math.min(0.03, long * 0.1) : Math.min(inst.early || 0, long * 0.3))), time = Math.max(now, due), late = time - due;
+    const { src, rate, gain, onset, begin } = this.engine.sample(this.sound, note.n), env = ctx.createGain(), full = gain * [1, 0.92, 0.92, 1][v], peak = again && late <= 0.02 ? Math.min(1.8, Math.max(0.45, 1.6 / onset.top)) : 1; // a note played again is a real new note, breath, bow and all, leaning in and then settling
+    const swell = late > 0.02 ? Math.min(0.05, long * 0.3) : cross || (inst.struck ? 0 : again ? Math.min(0.02, long * 0.2) : Math.min(inst.attack, long * 0.3)), CURVE = 10, quarter = Math.PI / 2;
     env.gain.setValueAtTime(swell ? 0 : full, time);
     if (swell) for (let i = 1; i <= CURVE; i++) env.gain.linearRampToValueAtTime(full * peak * Math.sin(quarter * i / CURVE), time + swell * i / CURVE);
-    if (peak > 1) env.gain.setTargetAtTime(full, time + swell, Math.min(0.2, long * 0.15));
+    if (peak !== 1) env.gain.setTargetAtTime(full, time + swell, Math.min(0.2, long * 0.15));
     if (note.to !== undefined && note.g > 0.04) for (let i = 0; i <= 14; i++) { const x = end - note.g + note.g * i / 14, y = rate * 2 ** ((note.to - note.n) * ease(i / 14) / 12); if (x > time) i ? src.playbackRate.linearRampToValueAtTime(y, x) : src.playbackRate.setValueAtTime(y, x); }
-    const from = Math.max(end - (note.out || 0) / 2, time + swell + 0.005);
-    if (note.out && !inst.struck) { env.gain.setValueAtTime(full, from); for (let i = 1; i <= CURVE; i++) env.gain.linearRampToValueAtTime(full * Math.cos(quarter * i / CURVE), from + note.out * i / CURVE); }
+    const from = Math.max(end - (note.over ? (onset.soft ? 0.05 : 0) : (note.out || 0) / 2), time + swell + 0.005);
+    if (note.over && !inst.struck) { // played again: this one steps back to let the new attack through, but holds on underneath until it has bloomed
+      const X = note.out, dip = Math.min(0.05, X * 0.3), low = full * (onset.soft ? 0.45 : 0.68); env.gain.setValueAtTime(full, from); env.gain.linearRampToValueAtTime(low, from + dip); env.gain.linearRampToValueAtTime(low, from + X * 0.6); env.gain.linearRampToValueAtTime(0, from + X);
+    } else if (note.out && !inst.struck) { env.gain.setValueAtTime(full, from); for (let i = 1; i <= CURVE; i++) env.gain.linearRampToValueAtTime(full * Math.cos(quarter * i / CURVE), from + note.out * i / CURVE); }
     else env.gain.setTargetAtTime(0, Math.max(end, time + swell), let_go);
     const mine = inst.struck ? [] : voice.shakes.filter(([on, off]) => on < (final ? piece.length : note.e) && off > note.t);
     if (mine.length) { const g = ctx.createGain(); g.gain.value = 0; const depth = rate * (2 ** (piece.vib[1] * inst.shake / 1200) - 1); this.lfo.connect(g).connect(src.playbackRate); mine.forEach(([on, off]) => { g.gain.setTargetAtTime(depth, Math.max(time, b + on), VIB_IN); g.gain.setTargetAtTime(0, Math.max(time, b + off), VIB_OUT); }); src.addEventListener('ended', () => { try { this.lfo.disconnect(g); } catch {} }); }
-    src.connect(env).connect(this.seats[v]); begin(time, late, cross ? (note.t * 0.37 + v * 0.23) % 0.9 : undefined); src.stop(note.out && !inst.struck ? from + note.out + 0.02 : end + let_go * 7);
+    src.connect(env).connect(this.seats[v]); begin(time, late + (again ? onset.skip : 0), cross ? (note.t * 0.37 + v * 0.23) % 0.9 : undefined); src.stop(note.out && !inst.struck ? from + note.out + 0.02 : end + let_go * 7);
     this.sources.push(src); src.addEventListener('ended', () => { env.disconnect(); this.sources = this.sources.filter(q => q !== src); });
   }
   stop(fade = 1.1) {
