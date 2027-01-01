@@ -8,7 +8,7 @@ docs.mkdir(exist_ok=True); dist.mkdir(exist_ok=True)
 read = lambda name: (src / name).read_text().strip()
 
 page = read('page.html')
-for mark, name in [('CHORDS', 'chords.js'), ('ENGINE', 'engine.js'), ('SKIES', 'skies.js'), ('VIEW', 'view.js'), ('EDITOR', 'editor.js')]:
+for mark, name in [('CHORDS', 'chords.js'), ('ENGINE', 'engine.js'), ('LEGACY', 'legacy.js'), ('SKIES', 'skies.js'), ('VIEW', 'view.js'), ('EDITOR', 'editor.js')]:
     page = page.replace(f'/*{mark}*/', read(name))
 # Recordings carry a hash in their name, so a phone can keep each one for good.
 zones = {}

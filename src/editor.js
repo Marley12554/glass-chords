@@ -17,7 +17,7 @@ function toPiece(t) {
 }
 const BUILTIN = new Set(PIECES.map(p => p.id)); // prebuilt tracks can be duplicated, never edited or deleted
 const newId = () => 'my-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
-const fromPiece = p => ({ id: p.id, name: p.mood, bpm: 60 / p.beat, ...(p.replay ? { replay: true } : {}), sound: p.sound || 'organ', drama: p.drama || 0, backdrop: p.backdrop || null, glide: p.glide, vib: p.vib, wet: p.wet, gain: p.gain, steps: p.chords.map(c => ({ d: +(c.d / p.beat).toFixed(3), n: [...c.notes], ...(c.again ? { again: [...c.again] } : {}) })) });
+const fromPiece = p => ({ id: p.id, name: p.mood, bpm: 60 / p.beat, ...(p.replay ? { replay: true } : {}), sound: p.sound === 'original' ? p.near : p.sound || 'organ', drama: p.drama || 0, backdrop: p.backdrop || null, glide: p.glide, vib: p.vib, wet: p.wet, gain: p.gain, steps: p.chords.map(c => ({ d: +(c.d / p.beat).toFixed(3), n: [...c.notes], ...(c.again ? { again: [...c.again] } : {}) })) });
 const trackOf = id => copy(tracks.find(t => t.id === id) || fromPiece(PIECES.find(p => p.id === id)));
 const valid = t => t && t.id && Array.isArray(t.steps) && t.steps.length && t.steps.every(s => s.d > 0 && Array.isArray(s.n) && s.n.length === 4);
 // What a track sounds like and is called, for telling whether anything really changed.
@@ -386,11 +386,12 @@ document.addEventListener('click', e => {
   const b = e.target.closest('.dots'); if (!b) return;
   if (!menu.hidden && dots === b) return shut();
   shut(); dots = b; const id = b.dataset.id, mine = !BUILTIN.has(id);
-  $('#change').hidden = $('#rename').hidden = $('#scrap').hidden = !mine; $('#scene').hidden = mine; // your own tracks pick theirs in the editor; prebuilt ones can't open it
+  $('#change').hidden = $('#rename').hidden = $('#scrap').hidden = !mine; $('#scene').hidden = mine; $('#dupetrack').hidden = PIECES.find(p => p.id === id).era === 1; // five voices don't fit an editor for four
+  // your own tracks pick theirs in the editor; prebuilt ones can't open it
   menu.hidden = false; b.setAttribute('aria-expanded', 'true');
   const r = b.getBoundingClientRect(), h = menu.offsetHeight, under = r.bottom + 6 + h < innerHeight - 12;
   menu.style.left = clamp(r.right - menu.offsetWidth, 12, innerWidth - menu.offsetWidth - 12) + 'px'; menu.style.top = (under ? r.bottom + 6 : Math.max(12, r.top - h - 6)) + 'px';
-  if (b.matches(':focus-visible')) $('#dupetrack').focus();
+  if (b.matches(':focus-visible')) [...menu.children].find(x => !x.hidden).focus();
 });
 document.addEventListener('pointerdown', e => { if (!menu.contains(e.target) && !e.target.closest('.dots')) shut(); });
 $('#page').addEventListener('scroll', () => shut(), { passive: true }); addEventListener('resize', () => shut());

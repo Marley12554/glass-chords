@@ -10,7 +10,7 @@ PIECES.forEach(p => {
 
 // ---------- Page ----------
 function tileFor(p) {
-  const li = document.createElement('li'); if (p.id === 'dune') li.className = 'wide';
+  const li = document.createElement('li'); if (p.id === 'dune' || p.wide) li.className = 'wide';
   li.innerHTML = `<button type="button" id="play-${p.id}" aria-pressed="false" data-glass><span><b></b><small></small></span>
 <svg class="go" viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M7 5.2c0-1 1.1-1.6 2-1.1l10.6 6.6c.9.5.9 1.8 0 2.4L9 19.8c-.9.5-2-.1-2-1.1z"/></svg>
 <svg class="stop" viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="3.5"/></svg></button>
@@ -18,9 +18,9 @@ function tileFor(p) {
   li.querySelector('b').textContent = p.mood; li.querySelector('small').textContent = p.line; li.querySelector('.dots').setAttribute('aria-label', 'Options for ' + p.mood);
   return li;
 }
-PIECES.forEach(p => $('#tiles').append(tileFor(p)));
+PIECES.forEach(p => $(p.era ? '#era' + p.era : '#tiles').append(tileFor(p)));
 $('#skies').insertAdjacentHTML('beforeend', SKIES.map(s => `<label title="${s.name}"><input type="radio" name="sky" id="sky-${s.id}" value="${s.id}" aria-label="${s.name}"><i style="background:${s.dot}"></i></label>`).join(''));
-$('#names').innerHTML = '<span></span>'.repeat(N); $('#coming').innerHTML = '<span></span>'.repeat(8);
+$('#names').innerHTML = '<span></span>'.repeat(5); $('#coming').innerHTML = '<span></span>'.repeat(8);
 const nameTags = [...document.querySelectorAll('#names span')], comingTags = [...document.querySelectorAll('#coming span')];
 
 // ---------- Playing ----------
@@ -38,7 +38,7 @@ function wake() {
 }
 // Someone's own choice of sound for a built-in track, remembered on this device.
 let picks = {}; try { picks = JSON.parse(store.get('sounds')) || {}; } catch {}
-PIECES.forEach(p => { const pick = picks[p.id]; if (pick && INSTRUMENTS[pick[0]]) { p.sound = pick[0]; p.drama = pick[1]; arrange(p); } });
+PIECES.forEach(p => { const pick = picks[p.id]; if (pick && INSTRUMENTS[pick[0]] && (pick[0] !== 'original' || p.era)) { p.sound = pick[0]; p.drama = pick[1]; arrange(p); } });
 
 // And their own backdrops. A backdrop is a sky's id, 'gradient:' and a palette's id, or nothing, for the one chosen at the top of the app.
 let scenes = {}; try { scenes = JSON.parse(store.get('backdrops')) || {}; } catch {}
@@ -55,7 +55,7 @@ function play(piece) {
   recent = pending = piece; $('#play-' + piece.id).setAttribute('aria-pressed', 'true'); showDeck(); showSky(piece);
   whenReady(piece, () => { if (pending === piece) { pending = null; begin(piece); } });
 }
-function whenReady(piece, go) { if (engine.prepared(piece)) go(); else engine.prepare(piece).then(go, () => { tell(instrumentOf(piece).name + ' didn’t load. Playing the organ.'); go(); }); }
+function whenReady(piece, go) { if (engine.prepared(piece)) go(); else engine.prepare(piece).then(go, () => { tell(piece.sound === 'original' ? 'The violin didn’t load. A synth is standing in.' : instrumentOf(piece).name + ' didn’t load. Playing the organ.'); go(); }); }
 function tell(text) { document.querySelector('.tell')?.remove(); const d = document.createElement('div'); d.className = 'tell'; d.setAttribute('role', 'status'); d.textContent = text; document.body.append(d); setTimeout(() => d.remove(), 3200); }
 function begin(piece) {
   const session = engine.play(piece, engine.ctx.currentTime + 0.12);
@@ -78,7 +78,7 @@ function swap() {
   const was = live; whenReady(was.piece, () => {
     if (live !== was) return;
     const old = was.session, now = engine.ctx.currentTime, fresh = engine.play(was.piece, old.t0, Math.max(0, Math.floor((now - old.t0) / was.piece.length))), g = fresh.out.gain;
-    g.setValueAtTime(0, now); g.linearRampToValueAtTime(was.piece.gain, now + 0.12); fresh.scheduleTo(now + 3); old.stop(0.25); was.session = fresh;
+    g.setValueAtTime(0, now); g.linearRampToValueAtTime(fresh.level, now + 0.12); fresh.scheduleTo(now + 3); old.stop(0.25); was.session = fresh;
   });
 }
 let keepOwn = null; // the editor module saves changes to someone's own track
@@ -92,11 +92,11 @@ $('#restart').addEventListener('click', () => { halt(0.3); play(recent); });
 
 // ---------- The sound picker, shared with the editor ----------
 const sounds = $('#sounds'); let picking = null;
-$('#soundlist').innerHTML = Object.entries(FAMILIES).map(([family, set]) => `<h3>${family}</h3><div>${Object.entries(set).map(([id, k]) => `<button type="button" data-sound="${id}" aria-pressed="false">${k.name}</button>`).join('')}</div>`).join('');
+$('#soundlist').innerHTML = '<section id="asmade" hidden><h3>As first written</h3><div><button type="button" data-sound="original" aria-pressed="false">Original</button></div></section>' + Object.entries(FAMILIES).map(([family, set]) => `<h3>${family}</h3><div>${Object.entries(set).map(([id, k]) => `<button type="button" data-sound="${id}" aria-pressed="false">${k.name}</button>`).join('')}</div>`).join('');
 const markSound = () => sounds.querySelectorAll('[data-sound]').forEach(b => b.setAttribute('aria-pressed', b.dataset.sound === picking.sound));
-function openSounds(anchor, name, sound, drama, choose) {
+function openSounds(anchor, name, sound, drama, choose, original = false) {
   if (!sounds.hidden && picking?.anchor === anchor) return closeSounds();
-  picking = { anchor, sound, drama, choose }; $('#soundtitle').textContent = 'Sound for ' + name; $('#drama').value = Math.round(drama * 100); fillDrama(); markSound(); sounds.hidden = false; const now = sounds.querySelector('[data-sound][aria-pressed=true]'), list = $('#soundlist'); if (now) list.scrollTop = now.offsetTop - list.clientHeight / 2 + 22; anchor.setAttribute('aria-expanded', 'true');
+  picking = { anchor, sound, drama, choose }; $('#asmade').hidden = !original; $('#soundtitle').textContent = 'Sound for ' + name; $('#drama').value = Math.round(drama * 100); fillDrama(); markSound(); sounds.hidden = false; const now = sounds.querySelector('[data-sound][aria-pressed=true]'), list = $('#soundlist'); if (now) list.scrollTop = now.offsetTop - list.clientHeight / 2 + 22; anchor.setAttribute('aria-expanded', 'true');
   const r = anchor.getBoundingClientRect(), h = sounds.offsetHeight, w = sounds.offsetWidth, under = r.bottom + 8 + h < innerHeight - 10;
   sounds.style.left = clamp(r.right - w, 12, innerWidth - w - 12) + 'px'; sounds.style.top = (under ? r.bottom + 8 : Math.max(12, r.top - h - 8)) + 'px';
 }
@@ -106,7 +106,7 @@ $('#soundlist').addEventListener('click', e => { const b = e.target.closest('[da
 $('#drama').addEventListener('input', fillDrama); $('#drama').addEventListener('change', () => { picking.drama = $('#drama').value / 100; picking.choose(picking.sound, picking.drama); });
 document.addEventListener('pointerdown', e => { if (!sounds.hidden && !sounds.contains(e.target) && !picking.anchor.contains(e.target)) closeSounds(); });
 sounds.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape') closeSounds(true); }); addEventListener('resize', () => closeSounds());
-$('#sound').addEventListener('click', () => { const p = recent; openSounds($('#sound'), p.mood, p.sound || 'organ', p.drama || 0, (sound, drama) => setSound(p, sound, drama)); });
+$('#sound').addEventListener('click', () => { const p = recent; openSounds($('#sound'), p.mood, p.sound || 'organ', p.drama || 0, (sound, drama) => setSound(p, sound, drama), !!p.era); });
 // ---------- A backdrop for each track ----------
 const backdrops = $('#backdrops'); let dressing = null, keepScene = null;
 const SCENES = [['', 'Same as app', ''], ...SKIES.filter(s => s.id !== 'gradient').map(s => [s.id, s.name, s.dot]), ...PALETTES.map(p => ['gradient:' + p.id, p.name, p.multi ? 'linear-gradient(110deg,#ff5f7a,#ffb54a,#3fe0a0,#4fb8ff,#8a6bff)' : `linear-gradient(110deg,${p.c.join()})`])];
@@ -126,7 +126,7 @@ $('#scenes').addEventListener('click', e => {
 document.addEventListener('pointerdown', e => { if (!backdrops.contains(e.target)) closeBackdrops(); });
 backdrops.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape') closeBackdrops(true); }); addEventListener('resize', () => closeBackdrops());
 // Once the app has settled, quietly fetch the recordings your tracks use, so they work offline. Any other sound is kept once you've tried it.
-if (navigator.serviceWorker && location.protocol === 'https:') setTimeout(async () => { for (const id of new Set(PIECES.map(p => p.sound))) try { if (ZONES[id]) await fetch(ZONES[id].file); } catch { break; } }, 6000);
+if (navigator.serviceWorker && location.protocol === 'https:') setTimeout(async () => { for (const id of new Set(PIECES.map(p => hasViolin(p) ? 'oldviolin' : p.sound))) try { if (ZONES[id]) await fetch(ZONES[id].file); } catch { break; } }, 6000);
 setInterval(() => { if (!live) return; if (live.session.over) halt(1.4); else live.session.scheduleTo(engine.ctx.currentTime + 3); }, 250);
 // Looping is one setting for the whole app, with a button on the main page and one in the editor.
 let onLoop = null;
@@ -279,6 +279,16 @@ const wire = p => {
 };
 panes.forEach(wire);
 
+// ---------- Two tabs: today's tracks, and the ones from earlier versions ----------
+const tabs = [...document.querySelectorAll('#tabs button')];
+function showTab(name) {
+  if (!$('#' + name).hidden) return;
+  tabs.forEach(b => { const on = b.getAttribute('aria-controls') === name; b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; $('#' + b.getAttribute('aria-controls')).hidden = !on; });
+  closeSounds(); closeBackdrops(); layout();
+}
+$('#tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) showTab(b.getAttribute('aria-controls')); });
+$('#tabs').addEventListener('keydown', e => { if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return; const b = tabs[1 - tabs.indexOf(document.activeElement)]; if (b) { showTab(b.getAttribute('aria-controls')); b.focus(); } });
+
 // ---------- What the editor needs from here ----------
 globalThis.GlassApp = {
   engine: wake, halt, tell, openSounds, closeSounds, openBackdrops, SCENES, knownScene, showSky, get scene() { return sky.id === 'gradient' ? 'gradient:' + shown.id : sky.id; }, whenReady, set keepScene(fn) { keepScene = fn; }, set keepOwn(fn) { keepOwn = fn; }, set onLoop(fn) { onLoop = fn; },
@@ -287,7 +297,7 @@ globalThis.GlassApp = {
   takeChoices({ sounds, backdrops: skies } = {}) {
     PIECES.forEach(p => {
       if (p.own) return; const pick = sounds?.[p.id];
-      if (Array.isArray(pick) && Object.keys(INSTRUMENTS).includes(pick[0]) && !(p.id in picks)) { p.sound = pick[0]; p.drama = clamp(+pick[1] || 0, 0, 1); picks[p.id] = [p.sound, p.drama]; if (p !== live?.piece) arrange(p); }
+      if (Array.isArray(pick) && (Object.keys(INSTRUMENTS).includes(pick[0]) || (pick[0] === 'original' && p.era)) && !(p.id in picks)) { p.sound = pick[0]; p.drama = clamp(+pick[1] || 0, 0, 1); picks[p.id] = [p.sound, p.drama]; if (p !== live?.piece) arrange(p); }
       if (skies && p.id in skies && !(p.id in scenes)) { p.backdrop = scenes[p.id] = knownScene(skies[p.id]) ? skies[p.id] : null; }
     });
     store.set('sounds', JSON.stringify(picks)); store.set('backdrops', JSON.stringify(scenes)); showDeck();
@@ -312,7 +322,7 @@ globalThis.GlassApp = {
     if (live?.piece === p) $('#title').textContent = name; showDeck();
   },
   // Scrolls to a tile and lets it catch the light, so it is clear where a new one went.
-  reveal(id) { const p = panes.find(q => q.piece?.id === id); page.scrollTo({ top: p.y - page.clientHeight / 2, behavior: calm.matches ? 'auto' : 'smooth' }); setTimeout(() => p.gleam = 0, 550); },
+  reveal(id) { showTab('now-tracks'); const p = panes.find(q => q.piece?.id === id); page.scrollTo({ top: p.y - page.clientHeight / 2, behavior: calm.matches ? 'auto' : 'smooth' }); setTimeout(() => p.gleam = 0, 550); },
   removePiece(id) {
     const i = PIECES.findIndex(p => p.id === id && p.own); if (i < 0) return;
     if ((live?.piece || pending)?.id === id) halt(0.4); if (recent.id === id) { recent = PIECES[0]; showDeck(); }
@@ -470,35 +480,36 @@ function resize() {
 }
 
 // ---------- Ribbon geometry ----------
-const verts = new Float32Array(8 * 40000); let vn = 0;
+const verts = new Float32Array(8 * 56000); let vn = 0;
 const put = (x, y, side, core, c, a) => { const i = vn * 8; verts[i] = x; verts[i + 1] = y; verts[i + 2] = side; verts[i + 3] = core; verts[i + 4] = c[0]; verts[i + 5] = c[1]; verts[i + 6] = c[2]; verts[i + 7] = a; vn++; };
 const pts = []; const addPoint = (x, y, s, ring, c, a) => pts.push(x, y, s, ring, c[0], c[1], c[2], a);
 let minis = [];
 const lastSound = p => p.round ? p.length : p.end + TAIL * 0.5;
 function buildMinis() {
   miniDirty = false; minis = []; vn = 0;
-  const tiles = panes.filter(p => p.piece), tile = tiles[0], top = -tile.h / 2 + 22, room = Math.floor(verts.length / 8 / 4 / 2 / (tiles.length + 1)) - 2, text = Math.max(...[...document.querySelectorAll('.tiles span')].map(s => s.offsetHeight + parseFloat(getComputedStyle(s).bottom))), h = Math.max(24, tile.h - text - 34), M = Math.min(150, room);
-  PIECES.forEach(piece => {
-    const strips = [], end = lastSound(piece), w = tiles.find(p => p.piece === piece).w - 34;
-    for (let v = 0; v < N; v++) {
-      const first = vn; let py = null;
-      for (let i = 0; i <= M; i++) {
-        const u = i / M, tt = u * end;
-        // ease each step over a longer stretch than you hear, so the small score reads as curves
-        let y = 0; let sum = 0; for (let k = -8; k <= 8; k++) { const g = Math.exp(-k * k / 18); y += g * voiceAt(piece, v, clamp(tt + k * 0.08, 0.001, end)).n; sum += g; } y /= sum;
-        const yy = top + h * (1 - (y - piece.low) / (piece.high - piece.low)), slope = py === null ? 0 : (yy - py) / (w / M); py = yy;
-        const x = -w / 2 + u * w, core = Math.sqrt(1 + slope * slope);
-        put(x, yy, -1, core, piece.rgb[v], u); put(x, yy, 1, core, piece.rgb[v], u);
-      }
-      strips.push([first, vn - first]);
+  const tiles = panes.filter(p => p.piece && p.w), tile = tiles[0]; if (!tile) return;
+  const top = -tile.h / 2 + 22, room = Math.floor(verts.length / 8 / 5 / 2 / (tiles.length + 1)) - 2, text = Math.max(...[...document.querySelectorAll('.tiles span')].map(s => s.offsetHeight + parseFloat(getComputedStyle(s).bottom))), h = Math.max(24, tile.h - text - 34), M = Math.min(150, room);
+  tiles.forEach(({ piece, w: full }) => {
+    const strips = [], end = lastSound(piece), w = full - 34;
+    if (piece.mini?.M !== M) {
+      // each step is eased over a longer stretch than you hear, so the small score reads as curves
+      piece.mini = { M, rows: piece.voices.map((_, v) => Float32Array.from({ length: M + 1 }, (_, i) => { let y = 0, sum = 0; for (let k = -8; k <= 8; k++) { const g = Math.exp(-k * k / 18); y += g * voiceAt(piece, v, clamp(i / M * end + k * 0.08, 0.001, end)).n; sum += g; } return y / sum; })) };
     }
+    piece.mini.rows.forEach((row, v) => {
+      const first = vn; let py = null;
+      row.forEach((y, i) => {
+        const yy = top + h * (1 - (y - piece.low) / (piece.high - piece.low)), slope = py === null ? 0 : (yy - py) / (w / M), x = -w / 2 + i / M * w, core = Math.sqrt(1 + slope * slope); py = yy;
+        put(x, yy, -1, core, piece.rgb[v], i / M); put(x, yy, 1, core, piece.rgb[v], i / M);
+      });
+      strips.push([first, vn - first]);
+    });
     minis.push({ piece, strips, w, top, h });
   });
   gl.bindBuffer(gl.ARRAY_BUFFER, G.minis.buf); gl.bufferData(gl.ARRAY_BUFFER, verts.subarray(0, vn * 8), gl.STATIC_DRAW);
 }
 const sparks = [];
 const NOW = 0.38; // where 'now' sits across the stage: past to the left, what's coming to the right
-const rows = Array.from({ length: N }, () => []);
+const rows = Array.from({ length: 5 }, () => []);
 const lines = new Float32Array(8 * 64);
 function ribbonsFor(vis, strips, dotted) {
   const { piece, now } = vis, left = stage.x - stage.w / 2, speed = vis.speed = clamp(stage.w * 0.088, 58, 108), headX = vis.headX = left + stage.w * NOW, step = Math.min(3, speed / piece.vib[0] / 12); // at least 12 points per tremble, or it draws as zigzags
@@ -507,7 +518,7 @@ function ribbonsFor(vis, strips, dotted) {
   const yOf = o => mid - (o.n - centre + o.vib * swing) * scale, dt = step / speed, live = vis.playing !== false, stopAt = live ? now : vis.end;
   const A = vis.alpha * vis.level;
   const smooth = k => k * k * (3 - 2 * k);
-  for (let v = 0; v < N; v++) {
+  for (let v = 0; v < piece.voices.length; v++) {
     // the past: thin and faint far away, full and bright at the playhead
     const r = rows[v]; r.length = 0;
     const add = tp => { const o = voiceAt(piece, v, tp); r.push(headX - (now - tp) * speed, yOf(o), o.gate); };
@@ -636,7 +647,7 @@ function draw(dt) {
   if (editing) desk.forEach(p => { const r = p.el.getBoundingClientRect(); Object.assign(p, { x: r.left + r.width / 2, top: r.top + r.height / 2, w: r.width, h: r.height, r: p.r || parseFloat(getComputedStyle(p.el).borderRadius) }); });
   gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   u = pass(G.glass, null); gl.uniform1f(u.dpr, G.dpr); gl.uniform1f(u.beat, energy);
-  const inView = p => p.top - p.h / 2 - 50 < H && p.top + p.h / 2 + 50 > (editing ? 0 : p.piece || p.y > stage.y + stage.h ? clipTop : 0);
+  const inView = p => p.w > 0 && p.top - p.h / 2 - 50 < H && p.top + p.h / 2 + 50 > (editing ? 0 : p.piece || p.y > stage.y + stage.h ? clipTop : 0);
   shownPanes.forEach(p => {
     if (!inView(p)) return;
     const c = p.piece ? p.piece.rgb[1] : [1, 1, 1];
@@ -652,7 +663,7 @@ function draw(dt) {
     const on = live?.piece === p.piece && live.now > 0, head = on ? Math.min(1, (p.piece.passes > 1 ? live.now % p.piece.length : live.now) / lastSound(p.piece)) : -1;
     gl.uniform2f(u.U, p.x + p.dx, p.top + p.dy); gl.uniform2f(u.K, p.sx, p.sy); gl.uniform1f(u.head, head); gl.uniform1f(u.bright, 1 + 0.35 * p.hover);
     drawStrips(u, m.strips);
-    if (on && p.top - p.h / 2 > clipTop) for (let v = 0; v < N; v++) { const o = voiceAt(p.piece, v, live.now); if (o.gate > 0.05) dots.push(p.x + p.dx + (-m.w / 2 + head * m.w) * p.sx, p.top + p.dy + (m.top + m.h * (1 - (o.n + o.vib * 2 - p.piece.low) / (p.piece.high - p.piece.low))) * p.sy, 20, 0, ...p.piece.rgb[v], 1); }
+    if (on && p.top - p.h / 2 > clipTop) for (let v = 0; v < p.piece.voices.length; v++) { const o = voiceAt(p.piece, v, live.now); if (o.gate > 0.05) dots.push(p.x + p.dx + (-m.w / 2 + head * m.w) * p.sx, p.top + p.dy + (m.top + m.h * (1 - (o.n + o.vib * 2 - p.piece.low) / (p.piece.high - p.piece.low))) * p.sy, 20, 0, ...p.piece.rgb[v], 1); }
   });
   if (dots.length) { u = pass(G.point, null); gl.uniform1f(u.dpr, G.dpr); gl.bindVertexArray(G.points.vao); gl.bindBuffer(gl.ARRAY_BUFFER, G.points.buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(dots), gl.DYNAMIC_DRAW); gl.drawArrays(gl.POINTS, 0, dots.length / 8); }
 
@@ -684,7 +695,7 @@ function drawStage(dt) {
   // note names sit beside the playhead, nudged apart when voices are close
   const ys = (shown.heads || []).slice(), px = shown.headX - sx;
   const order = ys.map((_, v) => v).sort((a, b) => ys[b] - ys[a] || a - b); // singers may cross in someone's own track
-  for (let r = 0; r < 4; r++) for (let q = 0; q < N - 1; q++) { const v = order[q], w = order[q + 1], gap = ys[v] - ys[w]; if (gap < 17) { ys[v] += (17 - gap) / 2; ys[w] -= (17 - gap) / 2; } }
+  for (let r = 0; r < 4; r++) for (let q = 0; q < order.length - 1; q++) { const v = order[q], w = order[q + 1], gap = ys[v] - ys[w]; if (gap < 17) { ys[v] += (17 - gap) / 2; ys[w] -= (17 - gap) / 2; } }
   nameTags.forEach((tag, v) => {
     const on = live && shown.gates?.[v] > 0.3, text = on ? live.piece.chords[chordAt(live.piece, live.now)].names[v] : '-';
     tag.style.opacity = on ? 1 : 0; if (text === '-') return;

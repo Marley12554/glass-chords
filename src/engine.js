@@ -202,7 +202,7 @@ const PIECES = [
 5 Dm D2 A3 F4 D5`
   }
 ];
-const N = 4; // voices
+const N = 4; // voices in everything but the first version's tracks, which have five
 const prettyChord = n => n.replace(/#/g, '♯').replace(/([A-G])b/g, '$1♭').replace(/b(\d)/g, '♭$1');
 
 // Turn each score into chords and four voices. A voice knows three things:
@@ -223,7 +223,7 @@ function prepare(p) {
     if (name !== '.') shown = prettyChord(name);
     add(+beats, shown, name === '.', notes.map(n => n === '-' ? null : toMidi(n)), notes.map(n => n.replace(/\d/, '').replace('#', '♯').replace('b', '♭')));
   });
-  p.total = t;
+  p.total = t; if (p.endless) p.once = [...p.chords, { ...p.chords[0], t, d: 5 * p.beat, same: false }], p.cycle = p.chords;
   const all = p.chords.flatMap(c => c.notes).filter(n => n !== null);
   p.low = Math.min(...all, 74); p.high = Math.max(...all, p.low + 5);
   return arrange(p);
@@ -312,16 +312,20 @@ const INSTRUMENTS = {}, FAMILIES = {
   }
 };
 for (const [family, set] of Object.entries(FAMILIES)) for (const [id, inst] of Object.entries(set)) INSTRUMENTS[id] = { ...inst, family, level: LEVELS[id] || 1 };
+Object.defineProperty(INSTRUMENTS, 'original', { value: { name: 'Original', slide: 1, shake: 1, level: 1 } }); // legacy tracks only, so it never turns up in a list
 const instrumentOf = p => INSTRUMENTS[p.sound] || INSTRUMENTS.organ;
 
 // Works out what each voice does.
 function arrange(p) {
+  if (p.endless) { p.chords = seamless ? p.cycle : p.once; const end = p.chords.at(-1); p.total = end.t + end.d; }
+  p.mini = null; // its small score on the tile, to be worked out again
+  const first = p.era === 1 && p.sound === 'original';
   const cs = p.chords, last = cs.length - 1, t = p.total, inst = instrumentOf(p), slide = inst.struck ? 0 : inst.slide;
   // How long the move into chord c takes. `fresh`: sung as a new note, not slid into.
-  const bend = (c, prev, v) => { const size = Math.abs(c.notes[v] - prev.notes[v]), fresh = !!c.again?.[v], leap = inst.real && size > 2; return { fresh, bent: !fresh && !leap && !inst.struck, g: fresh || inst.struck ? 0.03 : Math.min(leap ? 0.14 : p.glide * slide * (inst.real ? 0.6 : 1), prev.d * 0.4) }; };
+  const bend = (c, prev, v) => { if (first) return { fresh: false, bent: true, g: 0.2 }; const size = Math.abs(c.notes[v] - prev.notes[v]), fresh = !!c.again?.[v], leap = inst.real && size > 2; return { fresh, bent: !fresh && !leap && !inst.struck, g: fresh || inst.struck ? 0.03 : Math.min(leap ? 0.14 : p.glide * slide * (inst.real ? 0.6 : 1), prev.d * 0.4) }; };
   const round = p.round = seamless; p.length = round ? t : t + TAIL * 0.4 + BREATH; p.passes ??= 1; // passes: how many times round it will go
   p.end = round ? Infinity : Math.max(t * 0.5, t - TAIL * 0.6); // where the final chord starts to fade
-  p.voices = Array.from({ length: N }, (_, v) => {
+  p.voices = Array.from({ length: cs[0].notes.length }, (_, v) => {
     // spans: when this voice is sounding at all. hits: a held note played again, over the top of itself. notes: each note on its own
     const moves = [], shakes = [], spans = [], hits = [], notes = []; let sung = null;
     const sing = (c, n) => notes.push({ t: c.t, e: Infinity, n }), close = (time, more) => Object.assign(notes.at(-1), { e: time, ...more });
@@ -329,7 +333,7 @@ function arrange(p) {
       const n = c.notes[v], next = i < last ? cs[i + 1] : round ? cs[0] : null, before = i > 0 ? cs[i - 1].notes[v] : null;
       if (n === null) { if (before !== null) { spans.at(-1)[1] = c.t; close(c.t); } return; }
       if (before === null) { spans.push([c.t, Infinity]); if (sung !== null && sung !== n) moves.push({ t: c.t, g: 0.01, from: sung, n }); sing(c, n); }
-      else if (before !== n) { const { g, bent, fresh } = bend(c, cs[i - 1], v); moves.push({ t: c.t, g, from: before, n }); close(c.t, bent ? { to: n, g } : { leap: true, over: fresh }); sing(c, n); if (fresh) { hits.push(c.t); notes.at(-1).hit = true; } else notes.at(-1).joined = true; }
+      else if (before !== n) { const { g, bent, fresh } = bend(c, cs[i - 1], v); moves.push({ t: first ? c.t + 0.12 : c.t, g, from: before, n }); close(c.t, bent ? { to: n, g } : { leap: true, over: fresh }); sing(c, n); if (fresh) { hits.push(c.t); notes.at(-1).hit = true; } else notes.at(-1).joined = true; }
       else if (c.again?.[v] || p.replay) { hits.push(c.t); close(c.t, { over: true }); sing(c, n); notes.at(-1).hit = true; }
       sung = n;
       if (round && i === last) { // round the corner, into the first chord
@@ -340,16 +344,17 @@ function arrange(p) {
       }
       if (inst.struck) return;
       if (next && next.notes[v] !== null && next.notes[v] !== n) {
-        const off = c.t + c.d - bend(next, c, v).g, on = before === n ? c.t + 0.15 : c.t + c.d * 0.48;
+        const off = c.t + c.d - bend(next, c, v).g, on = before === n ? c.t + 0.15 : c.t + c.d * (v === p.eager ? 0.2 : 0.48);
         if (off - on > 0.2) shakes.push([on, off]);
-      } else if (!next) shakes.push([c.t + c.d * (v === p.lead ? 0.3 : 0.52), p.length]);
+      } else if (next && v === p.eager && next.notes[v] === n) shakes.push([before === n ? c.t : c.t + c.d * 0.2, c.t + c.d]); // a soloist sings through a long note
+      else if (!next) shakes.push([c.t + c.d * (v === p.lead ? 0.3 : 0.52), p.length]);
     });
     // Where one note hands over to the next, both fade across the beat by matching amounts, so the sound neither sags nor surges.
     const span = (x, y) => Math.min(0.17, 0.45 * Math.min(x.e - x.t, (y.e === Infinity ? t : y.e) - y.t));
     notes.forEach((q, i) => { const next = notes[i + 1]; if (next && next.t === q.e) q.out = next.in = span(q, next) * (q.over ? 2.4 : 1); }); // a note played again overlaps itself for longer
     if (round && notes[0]?.corner) notes.at(-1).out = notes[0].turn = span(notes.at(-1), notes[0]) * (notes.at(-1).over ? 2.4 : 1);
     const joined = shakes.reduce((out, [on, off]) => { const prev = out.at(-1); if (prev && on - prev[1] < 0.2) prev[1] = off; else out.push([on, off]); return out; }, []);
-    return { start: cs.find(c => c.notes[v] !== null)?.notes[v] ?? 60, on: spans[0]?.[0] ?? 0, spans, moves, hits, notes, shakes: joined };
+    return { rate: 4.7 + 1.0 * ((v * 0.37 + p.total * 0.13) % 1), breath: 0.17 + 0.16 * ((v * 0.61 + p.total * 0.29) % 1), start: cs.find(c => c.notes[v] !== null)?.notes[v] ?? 60, on: spans[0]?.[0] ?? 0, spans, moves, hits, notes, shakes: joined };
   });
   return p;
 }
@@ -369,6 +374,7 @@ function voiceAt(piece, v, t) {
   let depth = 0;
   for (const [on, off] of voice.shakes) if (tt > on) depth = tt < off ? 1 - Math.exp(-(tt - on) / VIB_IN) : Math.exp(-(tt - off) / VIB_OUT);
   o.vib = depth * Math.sin(2 * Math.PI * piece.vib[0] * t) * piece.vib[1] / 100;
+  if (piece.era === 1 && piece.sound === 'original') o.vib = (o.age < 0.45 ? 0.1 : 1 - 0.9 * Math.exp(-(o.age - 0.45) / 0.5)) * (0.7 + 0.3 * Math.sin(2 * Math.PI * voice.breath * t)) * Math.sin(2 * Math.PI * voice.rate * t) * 0.24;
   let gate = 0;
   if (t >= 0 && t < L * piece.passes) for (const [on, off] of voice.spans) { if (tt < on) break; gate = tt < off ? 1 : Math.max(0, 1 - (tt - off) / 0.08); if (tt - on < o.age) o.age = tt - on; }
   for (const h of voice.hits) if (tt >= h && tt - h < o.age) o.age = tt - h;
@@ -442,7 +448,7 @@ class Engine {
   carryOn(was) {
     const { piece } = was, now = this.ctx.currentTime, spot = Math.max(0, now - was.t0) % piece.length; arrange(piece);
     const fresh = this.play(piece, now - (spot > piece.length - 0.05 ? 0 : spot)), g = fresh.out.gain;
-    g.setValueAtTime(0, now); g.linearRampToValueAtTime(piece.gain, now + 0.1); fresh.scheduleTo(now + 3); was.stop(0.2); return fresh;
+    g.setValueAtTime(0, now); g.linearRampToValueAtTime(fresh.level, now + 0.1); fresh.scheduleTo(now + 3); was.stop(0.2); return fresh;
   }
   // Recordings are fetched and unpacked when first needed. The last few stay in memory.
   banks = new Map();
@@ -467,8 +473,8 @@ class Engine {
     }).catch(e => { this.banks.delete(sound); throw e; });
     return bank.coming;
   }
-  prepare(piece) { return this.load(piece.sound); }
-  prepared(piece) { return this.ready(piece.sound); }
+  prepare(piece) { return piece.sound === 'original' ? Promise.all([hasViolin(piece) && this.load('oldviolin'), new Promise(go => setTimeout(go, 30)).then(() => (this.workshop ||= new Workshop(this.ctx)).warm(piece))]) : this.load(piece.sound); }
+  prepared(piece) { return piece.sound === 'original' ? !!this.workshop && !!piece.warm && (!hasViolin(piece) || this.ready('oldviolin')) : this.ready(piece.sound); }
   // One recorded note, ready to start: the nearest recording, sped up or slowed to pitch.
   sample(sound, n) {
     const bank = this.banks.get(sound), z = bank.zones.reduce((best, q) => Math.abs(q[0] - n) < Math.abs(best[0] - n) ? q : best), src = this.ctx.createBufferSource(), rate = 2 ** ((n - z[0]) / 12), at = z[1] + bank.shift;
@@ -483,18 +489,19 @@ const hz = m => 440 * 2 ** ((m - 69) / 12);
 
 class Session {
   constructor(engine, piece, t0, round) {
-    const ctx = engine.ctx; this.sound = engine.ready(piece.sound) && ZONES[piece.sound] ? piece.sound : 'organ'; this.inst = INSTRUMENTS[this.sound];
+    const ctx = engine.ctx; const old = piece.sound === 'original' && piece.era; this.sound = old ? 'original' : engine.ready(piece.sound) && ZONES[piece.sound] ? piece.sound : 'organ'; this.inst = INSTRUMENTS[this.sound];
     Object.assign(this, { engine, ctx, piece, t0, sources: [], loops: round }); piece.passes = looping ? Infinity : round + 1;
     const gain = value => { const g = ctx.createGain(); g.gain.value = value; return g; };
     const filter = (type, f, q, db = 0) => { const b = ctx.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; b.gain.value = db; return b; };
-    this.out = gain(piece.gain); this.toDry = gain(1 - piece.wet * 0.55); this.toWet = gain(piece.wet * 0.85);
+    this.level = old ? piece.loud : piece.gain; this.out = gain(this.level); this.toDry = gain(1 - piece.wet * (old === 1 ? 0.62 : 0.55)); this.toWet = gain(piece.wet * 0.85);
     const D = this.drama = piece.drama || 0, swell = this.swell = gain(1 + 0.36 * D); this.gain = gain;
     this.toDry.gain.value *= 1 - 0.25 * D; this.toWet.gain.value *= 1 + 1.6 * D;
     this.out.connect(swell).connect(this.toDry).connect(engine.dry); swell.connect(this.toWet).connect(engine.wet);
     if (D) this.addDrama(D, gain, filter);
+    if (old) { engine.workshop ||= new Workshop(ctx); this.old = new Old(this); return; }
     if (this.sound !== 'organ') {
       const lfo = this.lfo = ctx.createOscillator(); lfo.frequency.value = piece.vib[0]; lfo.start(Math.max(t0, 0)); this.sources.push(lfo);
-      this.seats = [0, -0.22, 0.22, 0.05].map(x => { const pan = ctx.createStereoPanner(); pan.pan.value = x; pan.connect(gain(this.inst.level)).connect(this.out); return pan; });
+      this.seats = [0, -0.22, 0.22, 0.05, -0.05].map(x => { const pan = ctx.createStereoPanner(); pan.pan.value = x; pan.connect(gain(this.inst.level)).connect(this.out); return pan; });
       return;
     }
     // a little warmth off the top, as if the pipes were at the far end of the room
@@ -508,8 +515,8 @@ class Session {
       const pitch = ctx.createConstantSource(), pipe = ctx.createOscillator(), shake = gain(0), depth = gain(piece.vib[1]), env = gain(0), pan = ctx.createStereoPanner();
       pitch.offset.value = 0; pipe.setPeriodicWave(engine.pipe); pipe.frequency.value = hz(voice.start - 12);
       pitch.connect(pipe.detune); lfo.connect(shake).connect(depth).connect(pipe.detune);
-      pan.pan.value = [0, -0.11, 0.11, 0.02][v];
-      pipe.connect(env).connect(gain([1, 0.92, 0.92, 1][v])).connect(pan).connect(room);
+      pan.pan.value = [0, -0.11, 0.11, 0.02, -0.02][v];
+      pipe.connect(env).connect(gain([1, 0.92, 0.92, 1, 1][v])).connect(pan).connect(room);
       [pitch, pipe].forEach(n => { n.start(t0); this.sources.push(n); });
       return { pitch: pitch.offset, shake: shake.gain, env: env.gain };
     });
@@ -550,6 +557,7 @@ class Session {
   pass(k) {
     const { piece } = this, b = this.t0 + k * piece.length, STEPS = 14;
     if (this.deep) this.passDrama(b);
+    if (this.old) return this.old.pass(b, k);
     if (this.sound !== 'organ') return piece.voices.forEach((voice, v) => voice.notes.forEach(note => this.sing(voice, v, k && note.corner ? { ...note, in: note.turn, [note.corner === 'hit' ? 'hit' : 'joined']: true } : note, b)));
     piece.voices.forEach((voice, v) => {
       const { pitch, shake, env } = this.lines[v], cents = n => (n - voice.start) * 100;
@@ -569,7 +577,7 @@ class Session {
     const { ctx, inst, piece } = this, now = ctx.currentTime, final = note.e === Infinity, end = b + (final ? (inst.struck ? piece.length : piece.end) : note.e), let_go = final ? (inst.struck ? 0.5 : TAIL * 0.3) : inst.struck ? inst.ring : inst.release;
     if (end <= now) return;
     const long = final ? 9 : note.e - note.t, again = note.hit && !inst.struck, cross = !inst.struck && !again && note.in ? note.in : 0, due = Math.max(0, b + note.t - (cross ? cross / 2 : again ? Math.min(0.03, long * 0.1) : Math.min(inst.early || 0, long * 0.3))), time = Math.max(now, due), late = time - due;
-    const { src, rate, gain, onset, begin } = this.engine.sample(this.sound, note.n), env = ctx.createGain(), full = gain * [1, 0.92, 0.92, 1][v], peak = again && late <= 0.02 ? Math.min(1.8, Math.max(0.45, 1.6 / onset.top)) : 1; // a note played again is a real new note, breath, bow and all, leaning in and then settling
+    const { src, rate, gain, onset, begin } = this.engine.sample(this.sound, note.n), env = ctx.createGain(), full = gain * [1, 0.92, 0.92, 1, 1][v], peak = again && late <= 0.02 ? Math.min(1.8, Math.max(0.45, 1.6 / onset.top)) : 1; // a note played again is a real new note, breath, bow and all, leaning in and then settling
     const swell = late > 0.02 ? Math.min(0.05, long * 0.3) : cross || (inst.struck ? 0 : again ? Math.min(0.02, long * 0.2) : Math.min(inst.attack, long * 0.3)), CURVE = 10, quarter = Math.PI / 2;
     env.gain.setValueAtTime(swell ? 0 : full, time);
     if (swell) for (let i = 1; i <= CURVE; i++) env.gain.linearRampToValueAtTime(full * peak * Math.sin(quarter * i / CURVE), time + swell * i / CURVE);
@@ -586,9 +594,9 @@ class Session {
     this.sources.push(src); src.addEventListener('ended', () => { env.disconnect(); this.sources = this.sources.filter(q => q !== src); });
   }
   stop(fade = 1.1) {
-    const now = this.ctx.currentTime, g = this.out.gain;
-    g.cancelScheduledValues(now); g.setValueAtTime(g.value, now); g.setTargetAtTime(0, now, fade / 4);
+    const now = this.ctx.currentTime;
+    [this.out, this.haloOut].forEach(o => { if (!o) return; const g = o.gain; g.cancelScheduledValues(now); g.setValueAtTime(g.value, now); g.setTargetAtTime(0, now, fade / 4); });
     this.sources.forEach(s => s.stop(now + fade * 1.6));
-    setTimeout(() => { this.toDry.disconnect(); this.toWet.disconnect(); }, fade * 2000 + 500);
+    setTimeout(() => { this.toDry.disconnect(); this.toWet.disconnect(); this.haloOut?.disconnect(); }, fade * 2000 + 500);
   }
 }

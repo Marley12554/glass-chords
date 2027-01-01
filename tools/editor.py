@@ -32,7 +32,7 @@ with sync_playwright() as p:
     s0 = shift('#bar2'); drag(box['x'] + s0 + shift('#cam'), box['y'] + box['height'] - 12, -90, 0); s1 = shift('#bar2'); g.wait_for_timeout(500); check(f'bar can be pulled back mid-song and it carries on ({s0:.0f} to {s1:.0f} to {shift("#bar2"):.0f})', s1 < s0 - 25 and shift('#bar2') > s1 and g.get_attribute('#playdraft', 'aria-pressed') == 'true')
     g.tap('#playdraft'); g.tap('#split'); g.tap('#split'); check('split twice: ' + T('#beats'), T('#beats').startswith('1')); g.tap('#again'); check('replay measure turns on', g.get_attribute('#again', 'aria-pressed') == 'true'); g.wait_for_timeout(400); g.screenshot(path='/tmp/e4.png')
     g.tap('#mute'); check('silence: ' + T('#whatnote'), 'off' in T('#whatnote')); g.tap('#undo'); check('undo: ' + T('#whatnote'), 'off' not in T('#whatnote'))
-    tiles = lambda: g.locator('.tiles li').count(); hid = lambda q: g.evaluate(f"document.querySelector('{q}').hidden"); wait = lambda n=350: g.wait_for_timeout(n)
+    tiles = lambda: g.locator('#now-tracks .tiles li').count(); hid = lambda q: g.evaluate(f"document.querySelector('{q}').hidden"); wait = lambda n=350: g.wait_for_timeout(n)
     def pick(item): g.evaluate("document.querySelector('#page').scrollTop=99999"); wait(500); g.evaluate("document.querySelector('#mine .dots').click()"); wait(150); g.tap('#' + item); wait()
     is_open = lambda: g.evaluate("document.querySelector('#ask').open"); name = lambda: g.evaluate("document.querySelector('#mine b').textContent")
     g.tap('#cancel'); wait(); check('cancel after changes asks first', is_open()); g.tap('#no'); wait(); g.reload(); wait(900); check('closing the app mid-edit loses nothing', not hid('#editor') and T('#saved') == 'Not saved yet')
